@@ -41,7 +41,7 @@ Se instala desde GitHub, fijando una versión (una etiqueta del repositorio). As
 npm install github:RodzCantCode/mochi#v0.3.1
 ```
 
-Al instalarse, npm lo compila solo. Probado el 2026-10-01 en un proyecto vacío con React 18.3: se instalan la 0.2.0, la 0.3.0 y la 0.3.1 y los componentes se renderizan en el servidor.
+Al instalarse, npm lo compila solo. Probado el 2026-10-01 en un proyecto vacío con React 18.3: se instalan la 0.2.0, la 0.3.0 y la 0.3.1 y los componentes se renderizan en el servidor. En un despliegue real también funciona: la web de Horizon Sport (https://www.horizonsport.co) usa `github:RodzCantCode/mochi#v0.3.0` y Vercel la instala y compila desde GitHub en cada despliegue desde el 2026-10-01.
 
 Para probar cambios de Mochi en un proyecto antes de sacar versión, se instala desde esta carpeta (desde un proyecto en `~/Developer/<proyecto>`):
 
@@ -193,7 +193,7 @@ La carpeta `reel/` es el prototipo del vídeo con el que nació el sistema (una 
 
 ## Pendiente
 
-- **Distribución**: se instala por versión desde GitHub (ver «Instalar en un proyecto»). Falta verlo en un despliegue real (Vercel), no solo en local. Si algún día hace falta, la otra opción es publicarlo en npm.
+- **Distribución**: se instala por versión desde GitHub y ya funciona en un despliegue real (ver «Instalar en un proyecto»). Si algún día hace falta, la otra opción es publicarlo en npm.
 - **App móvil**: cuando se elija la tecnología, los valores (`mochi-ui/tokens`) sirven tal cual; los componentes habrá que rehacerlos para esa plataforma.
 - **Alto contraste**: todos los componentes tienen reglas para los colores forzados del sistema (`forced-colors`, el alto contraste de Windows): lo que era sombra pasa a contorno y lo encendido, elegido o resaltado toma los colores de resaltado del sistema. Comprobado solo emulado en Chromium, no en un Windows real.
 - **Colores de estado**: hay rojo de error (`danger`, `danger-strong`) y «correcto» usa el matcha profundo (`accent-strong`). No hay color de aviso (ámbar); se añadirá si algún componente lo necesita.
