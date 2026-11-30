@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { useSprings } from "../motion/useSprings.js";
 import { springs, swap as SWAP } from "../tokens.js";
 import { cx } from "../internal/cx.js";
+import { isGone } from "../internal/overlay.js";
 import { CheckCircleIcon } from "../icons/index.js";
 import { MorphBox } from "./MorphBox.js";
 
@@ -81,6 +82,14 @@ export function Toaster({ position = "bottom", offset = 24, className }: { posit
       left.current -= Date.now() - started.current;
     };
   }, [item, paused]);
+  // si la píldora se va con el puntero o el foco encima (p. ej. al pulsar su acción), no llega
+  // el aviso de que salieron: sin esto la pausa se quedaría puesta para los avisos siguientes
+  const gone = shown === null;
+  useEffect(() => {
+    if (gone) setPaused(false);
+  }, [gone]);
+  // de dónde vino el foco al entrar en el aviso con el teclado: vuelve ahí al pulsar la acción
+  const cameFrom = useRef<Element | null>(null);
 
   if (!client) return null;
   const icon = shown?.icon === "success" ? <CheckCircleIcon size={22} /> : shown?.icon === "none" ? null : shown?.icon;
@@ -93,7 +102,10 @@ export function Toaster({ position = "bottom", offset = 24, className }: { posit
             className="mochi-toast-wrap"
             onPointerEnter={() => setPaused(true)}
             onPointerLeave={() => setPaused(false)}
-            onFocus={() => setPaused(true)}
+            onFocus={e => {
+              setPaused(true);
+              if (!e.currentTarget.contains(e.relatedTarget)) cameFrom.current = e.relatedTarget;
+            }}
             onBlur={() => setPaused(false)}
           >
             <MorphBox tone="solid" radius="pill" contentKey={shown.id} height={52} padding={shown.action ? "0 8px 0 18px" : "0 22px 0 18px"} className="mochi-toast">
@@ -107,6 +119,9 @@ export function Toaster({ position = "bottom", offset = 24, className }: { posit
                     onClick={() => {
                       shown.action!.onClick();
                       toast.dismiss(shown.id);
+                      // el aviso se va: si el foco sigue en él, vuelve a donde estaba antes
+                      const from = cameFrom.current as HTMLElement | null;
+                      if (wrap.current?.contains(document.activeElement) && !isGone(from)) from!.focus({ preventScroll: true });
                     }}
                   >
                     {shown.action.label}

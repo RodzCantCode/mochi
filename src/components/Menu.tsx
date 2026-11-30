@@ -5,7 +5,6 @@
 // ventana (se da la vuelta arriba o a la izquierda). Flechas, Inicio/Fin, letras para saltar,
 // Enter para elegir y Esc para cerrar.
 import {
-  Children,
   cloneElement,
   forwardRef,
   isValidElement,
@@ -20,7 +19,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
-import { mergeProps, refOf } from "../internal/slot.js";
+import { mergeProps, onlyChild, refOf } from "../internal/slot.js";
 import { useControllable } from "../internal/useControllable.js";
 import { mergeRefs } from "../internal/refs.js";
 import { ListPopup, enabledOf, useListKeys, type PopupEntry } from "../internal/listPopup.js";
@@ -105,7 +104,7 @@ export const Menu = forwardRef<HTMLElement, MenuProps>(function Menu(
   const menuId = useId();
   const autoTriggerId = useId();
   const list = useMenuList(items, () => setOpen(false));
-  const child = Children.only(children);
+  const child = onlyChild(children);
   if (!isValidElement(child)) return null;
   const props = mergeProps(child.props as Record<string, unknown>, outer as Record<string, unknown>) as Record<string, unknown> & {
     onClick?: (e: MouseEvent<HTMLElement>) => void;
@@ -189,7 +188,7 @@ export function ContextMenu({ items, children, label = "Actions", disabled, minW
   const press = useRef<{ id: number; x: number; y: number; timer: ReturnType<typeof setTimeout> } | null>(null);
   const openedAt = useRef(0);
   const swallowClick = useRef(false);
-  const child = Children.only(children);
+  const child = onlyChild(children);
   useEffect(() => () => clearTimeout(press.current?.timer), []);
   if (!isValidElement(child)) return null;
   const props = child.props as Record<string, ((e: never) => void) | undefined>;
@@ -209,7 +208,9 @@ export function ContextMenu({ items, children, label = "Actions", disabled, minW
     "data-mochi-context": "",
     onContextMenu: (e: MouseEvent<HTMLElement>) => {
       call("onContextMenu", e);
-      if (disabled || e.defaultPrevented) return;
+      // los eventos de una capa hija (un menú o una ventana abiertos desde esta zona) suben por
+      // el árbol de React aunque en la página estén fuera: no son de aquí
+      if (disabled || e.defaultPrevented || !e.currentTarget.contains(e.target as Node)) return;
       e.preventDefault();
       cancelPress();
       if (Date.now() - openedAt.current < 700) return; // ya lo abrió la pulsación larga
@@ -222,7 +223,7 @@ export function ContextMenu({ items, children, label = "Actions", disabled, minW
     onPointerDown: (e: PointerEvent<HTMLElement>) => {
       call("onPointerDown", e);
       swallowClick.current = false;
-      if (disabled || e.pointerType !== "touch") return;
+      if (disabled || e.pointerType !== "touch" || !e.currentTarget.contains(e.target as Node)) return;
       cancelPress();
       const { pointerId: id, clientX: x, clientY: y } = e;
       press.current = {

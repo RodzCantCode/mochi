@@ -5,6 +5,7 @@
 // un botón muestra u oculta lo escrito.
 import {
   forwardRef,
+  useEffect,
   useId,
   useRef,
   useState,
@@ -105,12 +106,35 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
   const msgSize = useElementSize(msgInner);
   const msgBox = useRef<HTMLDivElement>(null);
   const hasMessage = message !== undefined && message !== null && message !== false && message !== "";
-  useSprings({ h: msgSize?.height ?? 0 }, springs.morph, ({ h }) => {
-    const box = msgBox.current;
-    if (!box) return;
-    box.style.height = `${Math.max(0, h).toFixed(2)}px`;
-    markSizing(box, Math.abs(h - (msgSize?.height ?? 0)) >= 0.5);
+  // la primera medida se coloca sin animar, y hasta entonces no se escribe el alto: un mensaje
+  // que ya venía en el HTML del servidor se queda como está en vez de recogerse y volver a crecer
+  const msgMeasured = useRef(false);
+  useSprings(
+    { h: msgSize?.height ?? 0 },
+    springs.morph,
+    ({ h }) => {
+      const box = msgBox.current;
+      if (!box || !msgSize) return;
+      box.style.height = `${Math.max(0, h).toFixed(2)}px`;
+      markSizing(box, Math.abs(h - msgSize.height) >= 0.5);
+    },
+    { immediate: msgSize !== null && !msgMeasured.current },
+  );
+  useEffect(() => {
+    if (msgSize) msgMeasured.current = true;
   });
+
+  // como un campo nativo: al reiniciar su formulario vuelve a como empezó
+  const startText = useRef(text);
+  const setTextRef = useRef(setText);
+  setTextRef.current = setText;
+  useEffect(() => {
+    const form = input.current?.form;
+    if (!form) return;
+    const onReset = () => setTextRef.current(startText.current);
+    form.addEventListener("reset", onReset);
+    return () => form.removeEventListener("reset", onReset);
+  }, []);
   const msgKey = !hasMessage ? "none" : showsError ? `e:${typeof error === "string" ? error : "node"}` : `d:${typeof description === "string" ? description : "node"}`;
 
   const trailing = (password ? 40 : 0) + (valid ? 30 : 0);
@@ -177,7 +201,14 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
             disabled={disabled}
             // el foco se queda escribiendo en el campo
             onPointerDown={e => e.preventDefault()}
-            onClick={() => setRevealed(r => !r)}
+            onClick={() => {
+              const el = input.current;
+              const sel = el && document.activeElement === el ? ([el.selectionStart, el.selectionEnd] as const) : null;
+              setRevealed(r => !r);
+              // Chromium, al cambiar el tipo del campo, manda el cursor al principio un instante
+              // después: se devuelve a donde estaba
+              if (el && sel) requestAnimationFrame(() => el.isConnected && el.setSelectionRange(sel[0], sel[1]));
+            }}
           >
             <Swap id={revealed ? "hide" : "show"}>{revealed ? <EyeOffIcon size={20} /> : <EyeIcon size={20} />}</Swap>
           </button>

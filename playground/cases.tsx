@@ -1,7 +1,31 @@
 // Casos límite de las superposiciones para las pruebas de interacción (test/e2e.mjs). No salen
 // en el menú del sitio: se abren con #/_cases/<nombre>.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Button, Checkbox, Dialog, Menu, Progress, ProgressRing, RadioGroup, ReorderList, SkeletonSwap, Skeleton, TextField, Tooltip } from "../src/index.js";
+import {
+  Button,
+  ChartCard,
+  Checkbox,
+  CommandPalette,
+  ContextMenu,
+  Dialog,
+  LineChart,
+  MediaPlayer,
+  Menu,
+  Popover,
+  Progress,
+  ProgressRing,
+  RadioGroup,
+  ReorderList,
+  Scrubber,
+  SegmentedControl,
+  Select,
+  SkeletonSwap,
+  Skeleton,
+  Slider,
+  Switch,
+  TextField,
+  Tooltip,
+} from "../src/index.js";
 
 /** Un diálogo abierto dentro de otro; el de dentro puede no cerrarse con Esc. */
 function Nested({ innerDismissible }: { innerDismissible: boolean }) {
@@ -179,7 +203,245 @@ function ReorderLive() {
   );
 }
 
+// --- casos de la quinta revisión ---------------------------------------------------------
+
+/** Apunta lo que pasa en `window.__log`, para que la prueba lo lea. */
+const log = (entry: string) => ((window as unknown as { __log?: string[] }).__log ??= []).push(entry);
+
+/** El botón que abrió la ventana se quita en el mismo cambio que la cierra (sin Presence). */
+function LostOrigin() {
+  const [rows, setRows] = useState(["a", "b", "c"]);
+  const [asking, setAsking] = useState<string | null>(null);
+  return (
+    <div className="stage col">
+      {rows.map(r => (
+        <Button key={r} id={`del-${r}`} variant="surface" size="sm" onClick={() => setAsking(r)}>
+          Delete {r}
+        </Button>
+      ))}
+      <Dialog
+        open={asking !== null}
+        onOpenChange={o => !o && setAsking(null)}
+        role="alertdialog"
+        title="Delete it?"
+        actions={
+          <Button
+            id="confirm"
+            variant="danger"
+            onClick={() => {
+              setRows(l => l.filter(x => x !== asking));
+              setAsking(null);
+            }}
+          >
+            Delete
+          </Button>
+        }
+      />
+    </div>
+  );
+}
+
+/** Interruptor, selector y campo de texto dentro de un formulario que se reinicia. */
+function FormsReset() {
+  return (
+    <div className="stage col form">
+      <form id="ff">
+        <Switch id="fs" name="notify" aria-label="Notify" />
+        <Switch id="fsd" name="locked" aria-label="Locked" defaultChecked disabled />
+        <Select
+          id="fsel"
+          name="country"
+          label="Country"
+          defaultValue="es"
+          options={[
+            { value: "es", label: "Spain" },
+            { value: "fr", label: "France" },
+          ]}
+        />
+        <TextField id="ftf" name="email" label="Email" defaultValue="abc" />
+        <button type="reset" id="freset">
+          Reset
+        </button>
+      </form>
+    </div>
+  );
+}
+
+/** Valores que no son un número (0/0), pasos decimales y controles desactivados. */
+function OddValues() {
+  const [v, setV] = useState(Number.NaN);
+  const data = [1, 3, 2, 5].map((value, i) => ({ label: `D${i}`, value }));
+  return (
+    <div className="stage col form">
+      <Slider aria-label="NaN slider" value={v} onValueChange={setV} />
+      <ChartCard label="NaN card" value={v} data={data} />
+      <div className="row">
+        <Button id="to50" size="sm" onClick={() => setV(50)}>
+          50
+        </Button>
+        <Button id="toNaN" size="sm" onClick={() => setV(Number.NaN)}>
+          NaN
+        </Button>
+      </div>
+      <Slider aria-label="Step slider" min={0} max={1} step={0.1} defaultValue={0} onValueChange={x => log(`step:${x}`)} />
+      <button id="seg-before">before</button>
+      <SegmentedControl
+        aria-label="First off"
+        options={[
+          { value: "a", label: "Day", disabled: true },
+          { value: "b", label: "Week" },
+          { value: "c", label: "Month" },
+        ]}
+      />
+      <div className="row">
+        <Button id="dis-button" disabled>
+          Off
+        </Button>
+        <Switch id="dis-switch" aria-label="Off switch" disabled />
+      </div>
+      <MediaPlayer title="Live" artist="No duration" duration={Number.NaN} defaultExpanded onSeek={s => log(`seek:${s}`)} />
+      <Scrubber aria-label="Off scrubber" value={10} duration={100} disabled onSeek={s => log(`off-seek:${s}`)} style={{ width: 240 }} />
+      <LineChart aria-label="Empty chart" data={[]} />
+      <LineChart
+        aria-label="Repeated labels"
+        data={[
+          { label: "Mon", value: 1 },
+          { label: "Tue", value: 3 },
+          { label: "Mon", value: 2 },
+        ]}
+      />
+    </div>
+  );
+}
+
+/** Capas que se abren desde otras capas. */
+function Layers() {
+  const [fromPop, setFromPop] = useState(false);
+  const [withMenu, setWithMenu] = useState(false);
+  const [inZone, setInZone] = useState(false);
+  return (
+    <div className="stage col">
+      <Popover
+        label="Pop"
+        content={
+          <Button id="pop-open-dialog" size="sm" onClick={() => setFromPop(true)}>
+            Open dialog
+          </Button>
+        }
+      >
+        <Button id="pop-trigger" variant="surface">
+          Pop
+        </Button>
+      </Popover>
+      <Dialog
+        open={fromPop}
+        onOpenChange={setFromPop}
+        title="From a popover"
+        actions={
+          <Button
+            id="layer-confirm"
+            onClick={() => {
+              log("confirm");
+              setFromPop(false);
+            }}
+          >
+            Confirm
+          </Button>
+        }
+      />
+      <Button id="dm-open" variant="surface" onClick={() => setWithMenu(true)}>
+        Dialog with a menu
+      </Button>
+      <Dialog open={withMenu} onOpenChange={setWithMenu} title="Menu inside">
+        <Button id="dm-first" size="sm" variant="surface">
+          First
+        </Button>{" "}
+        <Menu items={[{ id: "x", label: "Archive", onSelect: () => {} }]}>
+          <Button id="dm-menu" size="sm" variant="surface">
+            More
+          </Button>
+        </Menu>
+      </Dialog>
+      <ContextMenu items={[{ id: "x", label: "Archive", onSelect: () => {} }]} label="Zone actions">
+        <div id="ctx-zone" className="ctx-area">
+          <Button id="zone-open" size="sm" onClick={() => setInZone(true)}>
+            Open a dialog from the zone
+          </Button>
+          <Dialog open={inZone} onOpenChange={setInZone} title="Inside the zone">
+            <TextField id="zone-field" label="Name" />
+          </Dialog>
+        </div>
+      </ContextMenu>
+    </div>
+  );
+}
+
+/** La fila levantada se pinta con otra estructura: el asa se vuelve a montar y pierde el puntero. */
+function ReorderRemount() {
+  const [items, setItems] = useState(["a", "b", "c", "d"]);
+  return (
+    <div className="stage col" style={{ width: 300 }}>
+      <ReorderList
+        aria-label="Remount"
+        items={items}
+        getKey={x => x}
+        getLabel={x => `Item ${x}`}
+        onReorder={setItems}
+        renderItem={(x, { handle, dragging }) =>
+          dragging ? (
+            <div className="track">
+              <span>{handle}</span>
+              <span className="track__title">Item {x}</span>
+            </div>
+          ) : (
+            <div className="track">
+              {handle}
+              <span className="track__title">Item {x}</span>
+            </div>
+          )
+        }
+      />
+    </div>
+  );
+}
+
+/** Paleta cuyos comandos cambian con ella abierta (`window.__bump()`). */
+function PaletteLive() {
+  const [open, setOpen] = useState(false);
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    (window as unknown as { __bump: () => void }).__bump = () => setN(x => x + 1);
+  }, []);
+  return (
+    <div className="stage">
+      <Button id="pal-open" onClick={() => setOpen(true)}>
+        Open palette
+      </Button>
+      <CommandPalette
+        open={open}
+        onOpenChange={setOpen}
+        commands={[
+          { id: "count", label: `Count is ${n}`, onSelect: () => log(`count:${n}`) },
+          { id: "other", label: "Other", onSelect: () => log("other") },
+        ]}
+      />
+    </div>
+  );
+}
+
 const CASES: Record<string, () => ReactNode> = {
+  "lost-origin": () => <LostOrigin />,
+  "forms-reset": () => <FormsReset />,
+  "odd-values": () => <OddValues />,
+  layers: () => <Layers />,
+  "reorder-remount": () => <ReorderRemount />,
+  "palette-live": () => <PaletteLive />,
+  // reproductor en un hueco más estrecho que su ancho: al cargar se coloca, no se anima
+  "player-narrow": () => (
+    <div style={{ width: 200 }}>
+      <MediaPlayer title="Narrow" artist="Mochi" duration={100} />
+    </div>
+  ),
   "reorder-live": () => <ReorderLive />,
   "choice-forms": () => <ChoiceForms />,
   "progress-edges": () => <ProgressEdges />,

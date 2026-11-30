@@ -8,6 +8,7 @@ import { springs } from "../tokens.js";
 import { useElementSize } from "../internal/useElementSize.js";
 import { cx } from "../internal/cx.js";
 import { Swap } from "./Swap.js";
+import { nearestIndex } from "./chartMath.js";
 
 export interface ChartPoint {
   label: string;
@@ -40,11 +41,6 @@ function pathFor(pts: Array<[number, number]>): string {
   return d;
 }
 
-/** Índice del punto más cercano a una x (0–1 sobre el ancho). */
-export function nearestIndex(fraction: number, count: number): number {
-  if (count <= 1) return 0;
-  return Math.min(count - 1, Math.max(0, Math.round(fraction * (count - 1))));
-}
 
 export function LineChart({ data, height = 150, formatValue = v => String(v), xTicks = 5, className, "aria-label": label = "Line chart" }: LineChartProps) {
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
@@ -66,7 +62,9 @@ export function LineChart({ data, height = 150, formatValue = v => String(v), xT
   const pts = useMemo(() => data.map((d, i) => [x(i), y(d.value)] as [number, number]), [data, W, lo, hi]);
   const d = useMemo(() => pathFor(pts), [pts]);
 
-  const [active, setActive] = useState<number | null>(null);
+  const [picked, setActive] = useState<number | null>(null);
+  // el punto elegido puede haber dejado de existir (menos datos, o ninguno): entonces no hay
+  const active = picked !== null && picked >= 0 && picked < data.length ? picked : null;
   const line = useRef<SVGPathElement>(null);
   const endDot = useRef<SVGCircleElement>(null);
   const guide = useRef<SVGLineElement>(null);
@@ -179,7 +177,7 @@ export function LineChart({ data, height = 150, formatValue = v => String(v), xT
           ))}
           <line ref={guide} className="mochi-chart__guide" x1={0} x2={0} y1={PAD.top} y2={PAD.top + plotH} style={{ opacity: 0 }} />
           <path ref={line} className="mochi-chart__line" d={d} pathLength={1} style={{ strokeDasharray: "1 1", strokeDashoffset: 1 }} />
-          <circle ref={endDot} className="mochi-chart__end" cx={pts[pts.length - 1]?.[0]} cy={pts[pts.length - 1]?.[1]} r={0} />
+          {pts.length ? <circle ref={endDot} className="mochi-chart__end" cx={pts[pts.length - 1]![0]} cy={pts[pts.length - 1]![1]} r={0} /> : null}
           <circle ref={dot} className="mochi-chart__dot" r={0} />
           {ticks.map((i, k) => (
             <text
@@ -204,8 +202,8 @@ export function LineChart({ data, height = 150, formatValue = v => String(v), xT
       </span>
       <table id={tableId} className="mochi-sr">
         <tbody>
-          {data.map(p => (
-            <tr key={p.label}>
+          {data.map((p, i) => (
+            <tr key={i}>
               <th scope="row">{p.label}</th>
               <td>{formatValue(p.value)}</td>
             </tr>

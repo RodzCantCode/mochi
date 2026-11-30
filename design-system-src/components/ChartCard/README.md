@@ -20,3 +20,4 @@ Para una métrica con su evolución: ingresos, visitas, uso. La gráfica suelta 
 - La línea se dibuja con `draw` al aparecer y cada vez que cambian los datos; el punto final aparece al terminar.
 - El tooltip (`thumb`) sigue al puntero y se engancha al punto más cercano; con el foco en la gráfica, las flechas lo mueven y se anuncia el valor.
 - Los valores también están en una tabla oculta para lectores de pantalla.
+- Sin datos no pinta punto ni tooltip. Un valor que no es un número (p. ej. `0/0`) se ignora: la cifra se queda en el último válido.

@@ -100,6 +100,9 @@
   justify-content: center;
   white-space: nowrap;
 }
+/* antes de medirse (el HTML del servidor, o sin JavaScript) se ciñe a su contenido, como después:
+   en una columna flex o en una rejilla no se estira a todo el ancho */
+.mochi-morph:not([data-measured]) { width: fit-content; }
 .mochi-morph[data-measured] > .mochi-morph__content {
   position: absolute;
   left: 50%;
@@ -360,6 +363,15 @@ button.mochi-morph[aria-disabled="true"] { cursor: default; }
   display: flex;
   padding: 4px;
   pointer-events: none;
+  /* oculta hasta que JavaScript la recorta a la forma del indicador: entera taparía las
+     etiquetas con texto oscuro sobre la pista oscura (el HTML del servidor no se leería) */
+  clip-path: inset(50%);
+}
+/* antes de JavaScript (o sin él) no hay indicador: la elegida se marca en su propia pestaña */
+.mochi-seg__indicator:not([style]) ~ .mochi-seg__tab[aria-selected="true"] {
+  background: var(--mochi-thumb);
+  color: var(--mochi-on-thumb);
+  box-shadow: var(--mochi-shadow-thumb);
 }
 .mochi-seg__hi .mochi-seg__tab {
   color: var(--mochi-on-thumb);
@@ -1308,10 +1320,12 @@ button.mochi-morph[aria-disabled="true"] { cursor: default; }
 
 /* ---------------------------------------------------------------- menú */
 
+/* Todas las capas (paleta, ventana, menú, panel flotante y lateral) van al mismo nivel: cada una
+   se añade al final de <body> al abrirse, así la última abierta queda encima de las demás. */
 .mochi-menu-root {
   position: fixed;
   inset: 0;
-  z-index: 1050;
+  z-index: 1000;
   font-family: var(--mochi-font-sans);
   letter-spacing: -0.01em;
 }
@@ -1404,7 +1418,7 @@ button.mochi-morph[aria-disabled="true"] { cursor: default; }
 .mochi-popover-root {
   position: fixed;
   inset: 0;
-  z-index: 1050;
+  z-index: 1000;
   font-family: var(--mochi-font-sans);
   letter-spacing: -0.01em;
 }
@@ -1691,6 +1705,11 @@ button.mochi-morph[aria-disabled="true"] { cursor: default; }
   .mochi-cmdk__hi :is(.mochi-cmdk__row, .mochi-cmdk__icon, .mochi-cmdk__sc) { forced-color-adjust: none; color: HighlightText; }
   /* el foco que se pinta con sombra (campo, selector, acordeón, panel de pestañas) se perdería:
      pasa a contorno */
+  /* el error se ve también en el propio control (su filo rojo desaparece con los colores del
+     sistema); el foco, que va después, manda sobre él */
+  .mochi-field[data-invalid] .mochi-field__box { outline: 2px solid LinkText; outline-offset: -2px; }
+  .mochi-choice[data-invalid] .mochi-choice__ring,
+  .mochi-radio-group[data-invalid] .mochi-choice__ring { border: 2.5px solid LinkText; }
   .mochi-field[data-focused] .mochi-field__box,
   .mochi-select[data-native]:focus-within .mochi-field__box,
   .mochi-select__trigger:focus-visible,

@@ -14,11 +14,13 @@ import {
   clamp01,
   ghostOf,
   hideOrigin,
+  isGone,
   nearRect,
   paintGrow,
   readOrigin,
   showOrigin,
   useEscapeLayer,
+  useLostOpener,
   useOriginOnClose,
   useScrollLock,
   useViewport,
@@ -117,7 +119,7 @@ export function ListPopup(props: ListPopupProps) {
   return createPortal(<Panel {...props} onGone={() => setMounted(false)} />, document.body);
 }
 
-type Values = { x: number; y: number; w: number; h: number; r: number; p: number; o: number; g: number; hy: number; hv: number };
+type Values = { x: number; y: number; w: number; h: number; r: number; p: number; o: number; g: number; hy: number; hv: number; f: number };
 
 function Panel(props: ListPopupProps & { onGone: () => void }) {
   const { id, open, entries, active, onActiveChange, onChoose, onClose, anchor, point, placement, minWidth, role, label, labelledBy, takeFocus, onKeyDown, onGone } = props;
@@ -126,11 +128,23 @@ function Panel(props: ListPopupProps & { onGone: () => void }) {
   const restore = useRef<Element | null>(null);
   const lastPoint = useRef(point);
   if (point) lastPoint.current = point;
-  const [origin] = useState<Origin | null>(() => {
+  const [origin, setOrigin] = useState<Origin | null>(() => {
     restore.current = document.activeElement;
     return anchor ? readOrigin(anchor()) : null;
   });
-  const originNow = !open && origin ? readOrigin(origin.el) ?? origin : origin;
+  const shape = useRef<HTMLDivElement>(null);
+  // si al cerrar el botón ya no está (lo quitaron, lo ocultaron o está saliendo), la lista no
+  // vuelve a su hueco: se desvanece donde está
+  const { lost, watch } = useLostOpener(open, origin?.el ?? restore.current, shape);
+  // si la ventana cambia de tamaño con la lista abierta, el botón se ha movido: se relee
+  const seenVp = useRef(vp);
+  useIsoLayoutEffect(() => {
+    if (seenVp.current === vp) return;
+    seenVp.current = vp;
+    const moved = origin && readOrigin(origin.el);
+    if (moved) setOrigin(moved);
+  }, [vp]);
+  const originNow = !open && origin && !lost ? readOrigin(origin.el) ?? origin : origin;
   const pt = lastPoint.current;
   const anchorRect = originNow ? originNow.rect : { x: pt?.x ?? 0, y: pt?.y ?? 0, w: 0, h: 0, r: 0 };
 
@@ -142,7 +156,7 @@ function Panel(props: ListPopupProps & { onGone: () => void }) {
   const H = Math.min(size?.height ?? ROW, placed.maxH);
   const to: Rect = { x: placed.x, y: placed.y, w: W, h: H, r: RADIUS };
   // desde un punto crece desde un círculo diminuto
-  const from: Rect = originNow ? originNow.rect : { x: anchorRect.x - 6, y: anchorRect.y - 6, w: 12, h: 12, r: 6 };
+  const from: Rect = lost ? to : originNow ? originNow.rect : { x: anchorRect.x - 6, y: anchorRect.y - 6, w: 12, h: 12, r: 6 };
 
   const [armed, setArmed] = useState(false);
   useIsoLayoutEffect(() => {
@@ -163,7 +177,6 @@ function Panel(props: ListPopupProps & { onGone: () => void }) {
   const lastTop = useRef(tops[enabled[0] ?? 0] ?? PAD);
   if (act >= 0) lastTop.current = tops[act]!;
 
-  const shape = useRef<HTMLDivElement>(null);
   const shadow = useRef<HTMLDivElement>(null);
   const reveal = useRef<HTMLSpanElement>(null);
   const ghostBox = useRef<HTMLDivElement>(null);
@@ -185,9 +198,12 @@ function Panel(props: ListPopupProps & { onGone: () => void }) {
       g: shown ? 0 : 1,
       hy: lastTop.current,
       hv: act >= 0 ? 1 : 0,
+      // la forma entera, cuando se desvanece porque su botón ya no está
+      f: lost ? 0 : 1,
     },
     (key, f, t) => {
       const opening = t > f;
+      if (key === "f") return springs.fadeOut;
       if (key === "o") return opening ? { config: springs.fadeIn, delay: origin ? 0.06 : 0.02 } : springs.fadeOut;
       if (key === "g") return opening ? { config: springs.fadeIn, delay: 0.12 } : springs.fadeOut;
       if (key === "hv") return opening ? springs.fadeIn : springs.fadeOut;
@@ -198,17 +214,20 @@ function Panel(props: ListPopupProps & { onGone: () => void }) {
       const el = shape.current;
       if (!el || !measured) return;
       const T = toRef.current;
-      const q = origin ? clamp01((v.w - from.w) / Math.max(1, T.w - from.w)) : clamp01(v.o);
+      if (!open) watch();
+      const fade = clamp01(v.f);
+      const q = lost ? fade : origin ? clamp01((v.w - from.w) / Math.max(1, T.w - from.w)) : clamp01(v.o);
       // al cerrar vuelve al botón tal como está ahora (su tono puede haber cambiado)
       const o = open ? origin : originNow;
-      const tint = o?.background && o.background !== surfaceColor.current ? o.background : null;
+      const tint = !lost && o?.background && o.background !== surfaceColor.current ? o.background : null;
       paintGrow({ shape: el, shadow: shadow.current, reveal: reveal.current, ghost: ghostBox.current, content: contentEl }, v, {
         to: T,
         tint,
         shadow: q,
         fadeContent: true,
-        ghost: o ? o.rect : null,
+        ghost: !lost && o ? o.rect : null,
         blur: SWAP.blur,
+        opacity: lost ? fade : 1,
       });
       const hv = clamp01(v.hv);
       const hl = highlight.current;
@@ -222,7 +241,7 @@ function Panel(props: ListPopupProps & { onGone: () => void }) {
         hi.style.clipPath = `inset(${top.toFixed(3)}px ${PAD}px ${bottom.toFixed(3)}px ${PAD}px round 14px)`;
         hi.style.opacity = hv.toFixed(3);
       }
-      if (!open && nearRect(v, from) && v.o < 0.002) onGone();
+      if (!open && (lost ? fade < 0.002 : nearRect(v, from) && v.o < 0.002)) onGone();
     },
     { immediate: measured && !armed },
   );
@@ -249,8 +268,9 @@ function Panel(props: ListPopupProps & { onGone: () => void }) {
   }, [open, armed]);
   const giveBackFocus = () => {
     if (!takeFocus) return;
+    // si ya no está, useLostOpener deja el foco en el control que le seguía
     const el = (origin?.el ?? restore.current) as HTMLElement | null;
-    if (el && typeof el.focus === "function" && document.contains(el)) el.focus({ preventScroll: true });
+    if (el && typeof el.focus === "function" && !isGone(el)) el.focus({ preventScroll: true });
   };
 
   useScrollLock(open);
@@ -309,7 +329,10 @@ function Panel(props: ListPopupProps & { onGone: () => void }) {
         onPointerDown={() => (downOutside.current = true)}
         onMouseDown={e => !takeFocus && e.preventDefault()}
         onClick={() => {
-          if (open && downOutside.current) onClose();
+          if (open && downOutside.current) {
+            giveBackFocus();
+            onClose();
+          }
           downOutside.current = false;
         }}
         onContextMenu={e => {

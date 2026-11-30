@@ -407,7 +407,7 @@ function Overview({ p }: { p: Project }) {
           </dl>
         </section>
         <section className="studio-card">
-          <Collapsible title="Recent activity" variant="plain" defaultOpen>
+          <Collapsible title="Recent activity" variant="plain" defaultOpen headingLevel={2}>
             <ul className="studio-activity">
               {ACTIVITY.map(a => (
                 <li key={a}>{a}</li>
@@ -497,7 +497,7 @@ function Tracks({ p }: { p: Project }) {
 function ProjectSettings({ p, onDelete }: { p: Project; onDelete: () => void }) {
   const s = useStudio();
   return (
-    <Accordion multiple defaultValue={["general"]} className="studio-accordion">
+    <Accordion multiple defaultValue={["general"]} className="studio-accordion" headingLevel={2}>
       <AccordionItem value="general" title="General">
         <div className="studio-form studio-form--split">
           <TextField label="Project name" value={p.name} onValueChange={name => name.trim() && s.update(p.id, { name })} />
@@ -623,7 +623,13 @@ function EditDrawer({ p, open, onOpenChange }: { p: Project; open: boolean; onOp
 
 export function ProjectPage({ id }: { id: string }) {
   const s = useStudio();
-  const p = s.projects.find(x => x.id === id);
+  const live = s.projects.find(x => x.id === id);
+  // recién borrado desde aquí, la página se va con su contenido (y la ventana de confirmar se
+  // cierra con su animación) en vez de enseñar «ya no existe» mientras sale
+  const [last, setLast] = useState(live);
+  if (live && live !== last) setLast(live);
+  const [deleted, setDeleted] = useState(false);
+  const p = live ?? (deleted ? last : undefined);
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState<Project | null>(null);
   if (!p) {
@@ -647,7 +653,11 @@ export function ProjectPage({ id }: { id: string }) {
         <div className="studio-head__text">
           <h1>{p.name}</h1>
           <p>
-            {p.artist} · {p.genre} · <StatusChip status={p.status} />
+            {p.artist} · {p.genre}{" "}
+            {/* el último «·» va pegado al estado: si no cabe, bajan juntos a la línea siguiente */}
+            <span className="studio-head__tail">
+              · <StatusChip status={p.status} />
+            </span>
           </p>
         </div>
         <div className="studio-head__actions">
@@ -674,7 +684,14 @@ export function ProjectPage({ id }: { id: string }) {
         ]}
       />
       <EditDrawer p={p} open={editing} onOpenChange={setEditing} />
-      <DeleteDialog project={deleting} onClose={() => setDeleting(null)} onDeleted={() => go("demo")} />
+      <DeleteDialog
+        project={deleting}
+        onClose={() => setDeleting(null)}
+        onDeleted={() => {
+          setDeleted(true);
+          go("demo");
+        }}
+      />
     </div>
   );
 }
@@ -805,7 +822,7 @@ export function HelpPage() {
         </div>
       </header>
       <div className="studio-help-layout">
-        <Accordion defaultValue={["stems"]} className="studio-accordion">
+        <Accordion defaultValue={["stems"]} className="studio-accordion" headingLevel={2}>
           {FAQ.map(f => (
             <AccordionItem key={f.value} value={f.value} title={f.title}>
               <p>{f.body}</p>

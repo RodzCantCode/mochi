@@ -138,7 +138,27 @@ export function trapTab(e: { key: string; shiftKey: boolean; preventDefault: () 
     first.focus();
     return true;
   }
+  keepTabInside(e, root);
   return false;
+}
+
+/**
+ * Safari, por defecto, se salta con Tab lo que no es un campo: desde un control de en medio el
+ * foco saldría de la capa hacia la página de detrás (o a ningún sitio). Tras un Tab que deja
+ * hacer al navegador, si el foco ha acabado fuera, pasa al control siguiente (o anterior) de la
+ * capa. Donde Tab ya se queda dentro (Chromium, Firefox) no cambia nada.
+ */
+export function keepTabInside(e: { key: string; shiftKey: boolean }, root: HTMLElement) {
+  if (e.key !== "Tab") return;
+  const from = document.activeElement;
+  const back = e.shiftKey;
+  setTimeout(() => {
+    const now = document.activeElement;
+    if (!root.isConnected || (root as HTMLElement & { inert?: boolean }).inert || (now && root.contains(now))) return;
+    const list = focusables(root);
+    const i = from instanceof HTMLElement ? list.indexOf(from) : -1;
+    (back ? list[i - 1] ?? list[list.length - 1] : list[i + 1] ?? list[0])?.focus();
+  }, 0);
 }
 
 /**
@@ -150,6 +170,72 @@ export function useInertWhileClosing(open: boolean, el: RefObject<HTMLElement | 
     const e = el.current as (HTMLElement & { inert?: boolean }) | null;
     if (e) e.inert = !open;
   }, [open]);
+}
+
+// ---------------------------------------------------------------------------------------
+// El botón que abrió la capa ya no está
+
+/** Lo que no se puede usar o está saliendo (un Presence o una capa de Swap que se va). */
+const GONE = '[inert], .mochi-presence[data-state="leaving"], .mochi-swap__layer[data-leaving]';
+
+/** Desmontado, o dentro de algo inerte o que sale. No mide: se puede mirar en cada fotograma. */
+const isDetached = (el: Element) => !el.isConnected || el.closest(GONE) !== null;
+
+/** `el` ya no está: desmontado, oculto (sin caja), inerte o saliendo. */
+export function isGone(el: Element | null | undefined): boolean {
+  return !el || isDetached(el) || el.getClientRects().length === 0;
+}
+
+// los hermanos que seguían a un elemento y a cada antepasado suyo: si lo quitan, dicen dónde estaba
+const places = new WeakMap<Element, Element[]>();
+export function rememberPlace(el: Element | null | undefined) {
+  if (!el?.isConnected) return;
+  const after: Element[] = [];
+  for (let n: Element | null = el; n && n !== document.body; n = n.parentElement) if (n.nextElementSibling) after.push(n.nextElementSibling);
+  places.set(el, after);
+}
+
+/**
+ * El foco se quedaría sin sitio porque `el` (a quien volvía) ya no está: pasa al control que le
+ * seguía en la página o, si era el último, al anterior. Un foco que ya está en otro sitio que
+ * sigue en pie no se toca (lo habrá movido la app).
+ */
+export function focusNear(el: Element | null | undefined, layer?: Element | null) {
+  if (!el) return;
+  const a = document.activeElement;
+  if (a && a !== document.body && !layer?.contains(a) && !isGone(a)) return;
+  const ref = el.isConnected ? el : places.get(el)?.find(n => n.isConnected);
+  if (!ref) return;
+  const list = focusables(document.body).filter(f => !f.closest(GONE) && !layer?.contains(f) && !el.contains(f));
+  const next =
+    list.find(f => f === ref || ref.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_FOLLOWING) ??
+    list.reverse().find(f => ref.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_PRECEDING);
+  next?.focus({ preventScroll: true });
+}
+
+/**
+ * Vigila al elemento que abrió la capa (al que vuelve el foco y, si la forma crece desde él, a
+ * donde vuelve la forma). Si al cerrar ya no está, el foco pasa al control que le seguía y
+ * `lost` es true: quien pinta la capa la desvanece donde está en vez de llevarla a un hueco
+ * vacío. `watch` es la misma comprobación sin medir, para cada fotograma del cierre (puede
+ * irse a mitad).
+ */
+export function useLostOpener(open: boolean, el: Element | null | undefined, layer: RefObject<HTMLElement | null>) {
+  const [lost, setLost] = useState(false);
+  const mark = () => {
+    setLost(true);
+    focusNear(el, layer.current);
+  };
+  useIsoLayoutEffect(() => {
+    if (open) {
+      if (lost) setLost(false);
+      rememberPlace(el);
+    } else if (el && !lost && isGone(el)) mark();
+  });
+  const watch = () => {
+    if (!open && el && !lost && isDetached(el)) mark();
+  };
+  return { lost, watch };
 }
 
 // ---------------------------------------------------------------------------------------

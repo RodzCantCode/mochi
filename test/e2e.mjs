@@ -326,8 +326,8 @@ try {
   const early = await page.locator('.mochi-tooltip[data-state="open"]').count();
   await sleep(600);
   const tipEl = page.getByRole("tooltip");
-  const tipId = await tipEl.getAttribute("id");
-  check("tooltip: espera un poco y aparece al pasar el ratón", early === 0 && (await tipEl.textContent()) === "Duplicate" && (await dup.getAttribute("aria-describedby"))?.includes(tipId), `a los 200 ms: ${early}`);
+  // dice lo mismo que el nombre del botón: no se añade además como descripción (se leería dos veces)
+  check("tooltip: espera un poco y aparece al pasar el ratón", early === 0 && (await tipEl.textContent()) === "Duplicate" && (await dup.getAttribute("aria-describedby")) === null, `a los 200 ms: ${early}`);
   await page.getByRole("button", { name: "Share" }).first().hover();
   await sleep(120);
   check("tooltip: al pasar al siguiente viaja y cambia el texto sin esperar", (await page.locator(".mochi-tooltip").count()) === 1 && /Share/.test((await page.locator(".mochi-tooltip").count()) ? await page.locator(".mochi-tooltip .mochi-tooltip__layer:not([data-leaving])").textContent() : ""));
@@ -1777,6 +1777,557 @@ try {
   await sleep(900);
   check("desarrollo: el esqueleto también se funde en el contenido", dSk === 2 && (await dev.getByText("Ada Lovelace").first().isVisible()), `${dSk} capas`);
   await dev.context().close();
+
+  // --- quinta revisión (2026-11-17): cada comprobación es un fallo con caso que se arregló
+  {
+    const q = await open();
+    const go5 = async (p, hash, wait = 500) => {
+      await p.goto(URL_ + hash);
+      await sleep(wait);
+    };
+    // rectángulo y opacidad de una capa en cada fotograma hasta que desaparece
+    const closing = (p, sel, ms = 1200) =>
+      p.evaluate(([sel, ms]) => new Promise(done => {
+        const out = [], t0 = performance.now();
+        const tick = () => {
+          const e = document.querySelector(sel);
+          if (e) {
+            const b = e.getBoundingClientRect();
+            out.push([Math.round(b.x), Math.round(b.y), Math.round(b.width), Math.round(b.height), +getComputedStyle(e).opacity]);
+          }
+          if (e && performance.now() - t0 < ms) requestAnimationFrame(tick);
+          else done(out);
+        };
+        requestAnimationFrame(tick);
+      }), [sel, ms]);
+    // se desvaneció donde estaba: acaba casi transparente y sin haber viajado
+    const inPlace = fr => {
+      const a = fr[0], z = fr[fr.length - 1];
+      return !!a && !!z && Math.abs(z[0] - a[0]) < 24 && Math.abs(z[1] - a[1]) < 24 && Math.abs(z[2] - a[2]) < 40 && z[4] < 0.25;
+    };
+    const ends = fr => JSON.stringify([fr[0], fr[fr.length - 1]]);
+    const focusLost = p => p.evaluate(() => !document.activeElement || document.activeElement === document.body);
+    const logOf = p => p.evaluate(() => window.__log ?? []);
+
+    // el botón que abrió la capa desaparece con ella abierta
+    for (const [name, hash, find, sel] of [
+      ["ventana", "#/dialog", p => p.getByRole("button", { name: "Delete project" }).first(), ".mochi-dialog"],
+      ["menú", "#/menu", p => p.getByRole("button", { name: "Project actions" }).first(), ".mochi-menu"],
+      ["panel flotante", "#/popover", p => p.getByRole("button", { name: /Filters/ }).first(), ".mochi-popover"],
+      ["selector", "#/select", p => p.locator('[role="combobox"]').first(), ".mochi-menu"],
+    ]) {
+      await go5(q, hash);
+      const t = find(q);
+      await focusClick(t);
+      await sleep(900);
+      const frames = closing(q, sel);
+      await t.evaluate(e => (e.style.display = "none"));
+      await q.keyboard.press("Escape");
+      const fr = await frames;
+      await sleep(400);
+      check(`${name}: si su botón ya no está al cerrar, se desvanece en su sitio`, inPlace(fr) && (await q.locator(sel).count()) === 0, ends(fr));
+      check(`${name}: si su botón ya no está al cerrar, el foco pasa a otro control`, !(await focusLost(q)));
+    }
+    await go5(q, "#/_cases/lost-origin");
+    await focusClick(q.locator("#del-b"));
+    await sleep(900);
+    const lostFrames = closing(q, ".mochi-dialog");
+    await q.locator("#confirm").click();
+    const lfr = await lostFrames;
+    await sleep(400);
+    check("ventana: si su botón se quita en el mismo cambio que la cierra, se desvanece en su sitio y el foco pasa al siguiente", inPlace(lfr) && (await q.evaluate(() => document.activeElement?.id)) === "del-c", `${ends(lfr)} foco ${await q.evaluate(() => document.activeElement?.id)}`);
+
+    // Studio: borrar un proyecto desde su fila y desde sus ajustes
+    const st = await open();
+    await go5(st, "#/demo", 1800);
+    await focusClick(st.locator(".studio-projects li").first().getByRole("button").last());
+    await sleep(700);
+    await st.getByRole("menuitem", { name: "Delete" }).click();
+    await sleep(900);
+    const rowFrames = closing(st, ".mochi-dialog", 3000);
+    await st.locator(".mochi-dialog").getByRole("button", { name: "Delete" }).click();
+    const rfr = await rowFrames;
+    await sleep(500);
+    check("Studio: al borrar un proyecto desde su fila, la ventana se desvanece en su sitio y el foco queda en la lista", inPlace(rfr) && (await st.evaluate(() => !!document.activeElement?.closest(".studio-projects"))), ends(rfr));
+    // el aviso se fue con el puntero encima (se pulsó «Undo»): los siguientes se siguen yendo
+    await st.locator(".mochi-toast__action").click();
+    await sleep(1500);
+    const toastGone = (await st.locator(".mochi-toast").count()) === 0;
+    await focusClick(st.locator(".studio-projects li").nth(1).getByRole("button").last());
+    await sleep(700);
+    await st.getByRole("menuitem", { name: "Duplicate" }).click();
+    await sleep(800);
+    const dupShown = (await st.locator(".mochi-toast").count()) === 1;
+    await sleep(4200);
+    check("aviso: tras pulsar su acción, los avisos siguientes se van a su tiempo", toastGone && dupShown && (await st.locator(".mochi-toast").count()) === 0, `tras Undo sin aviso ${toastGone}, duplicado visible ${dupShown}, a los 5 s quedan ${await st.locator(".mochi-toast").count()}`);
+    // la paleta devuelve el foco antes de ejecutar: la ventana que abre la orden vuelve a él
+    const rowBtn = st.locator(".studio-projects li").first().getByRole("button").last();
+    const rowName = await rowBtn.getAttribute("aria-label");
+    await rowBtn.focus();
+    await st.keyboard.press(CHROMIUM ? "Meta+k" : "Meta+k");
+    await sleep(600);
+    await st.keyboard.type("New project");
+    await sleep(300);
+    await st.keyboard.press("Enter");
+    await sleep(1000);
+    const newOpen = (await st.locator('.mochi-dialog-root[data-state="open"]').count()) === 1;
+    await st.keyboard.press("Escape");
+    await sleep(900);
+    check("paleta: la ventana que abre una orden, al cerrarse, devuelve el foco a donde estaba", newOpen && (await st.evaluate(() => document.activeElement?.getAttribute("aria-label"))) === rowName, `ventana ${newOpen}, foco «${await st.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.tagName)}»`);
+    // arrastrar sobre el fondo de una lista abierta desde el panel lateral no mueve el panel
+    await st.locator(".studio-projects li a").first().click();
+    await sleep(1500);
+    await st.getByRole("button", { name: "Edit details" }).click();
+    await sleep(900);
+    const dx0 = (await box(st.locator(".mochi-drawer"))).x;
+    await st.locator(".mochi-drawer").getByRole("combobox").first().click();
+    await sleep(700);
+    await st.mouse.move(300, 400);
+    await st.mouse.down();
+    for (let i = 1; i <= 12; i++) {
+      await st.mouse.move(300 + i * 20, 400);
+      await sleep(16);
+    }
+    const dxMid = (await box(st.locator(".mochi-drawer"))).x;
+    await st.mouse.up();
+    await sleep(800);
+    check("panel lateral: arrastrar sobre el fondo de una lista suya no lo mueve ni lo cierra", Math.abs(dxMid - dx0) < 2 && (await st.locator('.mochi-drawer-root[data-state="open"]').count()) === 1, `x ${dx0} → ${dxMid}`);
+    await st.keyboard.press("Escape");
+    await sleep(900);
+    // borrar desde los ajustes: la página cambia; la ventana se cierra con su animación
+    await st.getByRole("tab", { name: "Settings" }).click();
+    await sleep(700);
+    await st.getByRole("button", { name: "Delete project" }).first().click();
+    await sleep(800);
+    await focusClick(st.locator(".studio-accordion").getByRole("button", { name: "Delete project" }).last());
+    await sleep(900);
+    const pageFrames = closing(st, ".mochi-dialog", 3000);
+    await st.locator(".mochi-dialog").getByRole("button", { name: "Delete" }).click();
+    const pfr = await pageFrames;
+    await sleep(700);
+    check("Studio: al borrar desde los ajustes del proyecto, la ventana se cierra con un fundido y el foco queda en la página de proyectos", pfr.some(f => f[4] > 0.05 && f[4] < 0.95) && (await st.evaluate(() => location.hash)) === "#/demo" && !(await focusLost(st)), `${ends(pfr)} foco perdido ${await focusLost(st)}`);
+    await st.close();
+
+    // reabrir mientras se cierra: el foco entra
+    await go5(q, "#/_cases/two-openers", 600);
+    await focusClick(q.locator("#btn-a"));
+    await sleep(800);
+    await q.locator(".mochi-dialog").getByRole("button", { name: "Close" }).click();
+    await sleep(150);
+    await focusClick(q.locator("#btn-b"));
+    await sleep(900);
+    check("ventana: reabierta mientras se cerraba, el foco entra en ella", await q.evaluate(() => !!document.activeElement?.closest(".mochi-dialog")), await focusedName(q));
+    await q.keyboard.press("Escape");
+    await sleep(900);
+
+    // Tab a secas: en Safari se salta lo que no es un campo y el foco se escapaba de la capa
+    const plainTab = async (opener, root) => {
+      await focusClick(opener);
+      await sleep(900);
+      const kept = [];
+      for (let i = 0; i < 4; i++) {
+        await q.keyboard.press("Tab");
+        await sleep(80);
+        kept.push(await q.evaluate(sel => !!document.activeElement?.closest(sel), root));
+      }
+      await q.keyboard.press("Escape");
+      await sleep(900);
+      return kept;
+    };
+    await go5(q, "#/dialog");
+    const tabDialog = await plainTab(q.getByRole("button", { name: "Rename" }).first(), ".mochi-dialog");
+    const tabAlert = await plainTab(q.getByRole("button", { name: "Delete project" }).first(), ".mochi-dialog");
+    check("ventana: con Tab a secas el foco no sale de ella", tabDialog.every(Boolean) && tabAlert.every(Boolean), `${tabDialog} | ${tabAlert}`);
+    await go5(q, "#/drawer");
+    const tabDrawer = await plainTab(q.getByRole("button", { name: "Edit details" }).first(), ".mochi-drawer");
+    check("panel lateral: con Tab a secas el foco no sale de él", tabDrawer.every(Boolean), `${tabDrawer}`);
+    await go5(q, "#/popover");
+    await focusClick(q.getByRole("button", { name: /Filters/ }).first());
+    await sleep(900);
+    const popTab = [];
+    for (let i = 0; i < 2; i++) {
+      await q.keyboard.press("Tab");
+      await sleep(80);
+      popTab.push(await q.evaluate(() => !!document.activeElement?.closest(".mochi-popover") || document.querySelectorAll('.mochi-popover-root[data-state="open"]').length === 0));
+    }
+    check("panel flotante: con Tab a secas el foco no queda fuera con el panel abierto", popTab.every(Boolean), `${popTab}`);
+    await q.keyboard.press("Escape");
+    await sleep(800);
+
+    // capas dentro de capas
+    await go5(q, "#/_cases/layers");
+    await q.locator("#pop-trigger").click();
+    await sleep(700);
+    await q.locator("#pop-open-dialog").click();
+    await sleep(900);
+    const cb = await box(q.locator("#layer-confirm"));
+    const onTop = await q.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest(".mochi-dialog"), [cb.x + cb.width / 2, cb.y + cb.height / 2]);
+    await q.mouse.click(cb.x + cb.width / 2, cb.y + cb.height / 2);
+    await sleep(900);
+    check("capas: una ventana abierta desde un panel flotante queda encima y su botón se puede pulsar", onTop && (await logOf(q)).includes("confirm"), `encima ${onTop}, registro ${await logOf(q)}`);
+    await q.keyboard.press("Escape");
+    await sleep(800);
+    await focusClick(q.locator("#dm-open"));
+    await sleep(900);
+    await q.locator("#dm-menu").focus();
+    await q.keyboard.press("Enter");
+    await sleep(700);
+    const menuUp = (await q.getByRole("menu").count()) === 1;
+    const menuOverDialog = await q.evaluate(() => {
+      const m = document.querySelector(".mochi-menu")?.getBoundingClientRect();
+      return !!m && !!document.elementFromPoint(m.x + m.width / 2, m.y + 24)?.closest(".mochi-menu");
+    });
+    await q.keyboard.press(TAB);
+    await sleep(300);
+    check("capas: un menú abierto dentro de una ventana queda encima de ella", menuUp && menuOverDialog);
+    check("capas: Tab con ese menú abierto no saca el foco de la ventana", await q.evaluate(() => !!document.activeElement?.closest(".mochi-dialog")), await focusedName(q));
+    await q.keyboard.press("Escape");
+    await sleep(900);
+    await q.locator("#zone-open").click();
+    await sleep(900);
+    await q.locator("#zone-field").click({ button: "right" });
+    await sleep(500);
+    check("menú contextual: el clic derecho en una ventana abierta desde su zona no abre el menú de la zona", (await q.getByRole("menu").count()) === 0);
+    await q.keyboard.press("Escape");
+    await sleep(900);
+    // clic fuera de un menú: el foco vuelve a su botón
+    await go5(q, "#/menu");
+    await focusClick(q.getByRole("button", { name: "Project actions" }).first());
+    await sleep(700);
+    await q.mouse.click(8, 300);
+    await sleep(800);
+    check("menú: un clic fuera lo cierra y el foco vuelve a su botón", (await q.getByRole("menu").count()) === 0 && (await focusedName(q)) === "Project actions", await focusedName(q));
+    // con la ventana cambiando de tamaño, el panel sigue a su botón y no vuelve a montarse
+    await go5(q, "#/popover");
+    const filters = q.getByRole("button", { name: /Filters/ }).first();
+    await filters.click();
+    await sleep(900);
+    await q.evaluate(() => (document.querySelector(".mochi-popover").dataset.mark = "1"));
+    await q.setViewportSize({ width: 900, height: 1500 });
+    await sleep(900);
+    const follow = [(await box(filters)).x, (await box(q.locator(".mochi-popover"))).x];
+    await q.setViewportSize({ width: 600, height: 1500 });
+    await sleep(900);
+    const samePanel = await q.evaluate(() => document.querySelector(".mochi-popover")?.dataset.mark === "1");
+    check("panel flotante: al cambiar el ancho de la ventana sigue a su botón", Math.abs(follow[0] - follow[1]) < 3, `botón ${follow[0]}, panel ${follow[1]}`);
+    check("panel flotante: al cruzar los 640 px con él abierto no vuelve a montar su contenido", samePanel);
+    await q.setViewportSize({ width: 1280, height: 1500 });
+    await q.keyboard.press("Escape");
+    await sleep(900);
+
+    // avisos: la acción con el teclado devuelve el foco
+    await go5(q, "#/toast");
+    const showToast = q.getByRole("button", { name: "Show toast" });
+    await focusClick(showToast);
+    await sleep(800);
+    await q.locator(".mochi-toast__action").focus();
+    await q.keyboard.press("Enter");
+    await sleep(700);
+    check("aviso: pulsar su acción con el teclado devuelve el foco a donde estaba", (await focusedName(q)) === "Show toast", await focusedName(q));
+    await sleep(3600);
+
+    // formularios
+    await go5(q, "#/_cases/forms-reset");
+    const formData = () => q.evaluate(() => [...new FormData(document.getElementById("ff")).entries()].map(e => e.join("=")).join("&"));
+    const fd0 = await formData();
+    await q.locator("#fs").click();
+    await q.locator("#fsel").focus();
+    await q.keyboard.press("ArrowDown");
+    await sleep(600);
+    await q.keyboard.press("ArrowDown");
+    await q.keyboard.press("Enter");
+    await sleep(700);
+    await q.locator("#ftf").fill("abcXYZ");
+    const fd1 = await formData();
+    await q.locator("#freset").click();
+    await sleep(700);
+    const fd2 = await formData();
+    const shownAfter = await q.evaluate(() => [document.getElementById("fs").getAttribute("aria-checked"), document.getElementById("fsel").textContent.includes("Spain"), document.getElementById("ftf").value].join("|"));
+    check("formulario: un interruptor desactivado no viaja", fd0 === "country=es&email=abc", fd0);
+    check("formulario: al reiniciarlo, interruptor, selector y campo vuelven a como empezaron y envían lo que enseñan", fd1 === "notify=on&country=fr&email=abcXYZ" && fd2 === "country=es&email=abc" && shownAfter === "false|true|abc", `${fd1} → ${fd2} (${shownAfter})`);
+
+    // valores raros
+    // (la línea de la gráfica tarda más de un segundo en dibujarse: se espera a que acabe)
+    await go5(q, "#/_cases/odd-values", 2500);
+    await q.evaluate(() => {
+      window.__raf = 0;
+      const orig = window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = cb => (window.__raf++, orig(cb));
+    });
+    const rafIn = async ms => {
+      const a = await q.evaluate(() => window.__raf);
+      await sleep(ms);
+      return (await q.evaluate(() => window.__raf)) - a;
+    };
+    const idleNaN = await rafIn(500);
+    await q.locator("#to50").click();
+    await sleep(1000);
+    const nanSlider = q.getByRole("slider", { name: "NaN slider" });
+    const fillRatio = (await box(nanSlider.locator(".mochi-slider__fill"))).width / (await box(nanSlider)).width;
+    const cardText = await q.locator(".mochi-card__value > span").first().textContent();
+    await q.locator("#toNaN").click();
+    await sleep(600);
+    await q.locator("#to50").click();
+    await sleep(1000);
+    const idleAfter = await rafIn(500);
+    check("muelles: un valor que no es un número no deja la animación en marcha", idleNaN <= 2 && idleAfter <= 2, `fotogramas pedidos en 0,5 s: ${idleNaN} y ${idleAfter}`);
+    check("slider y cifra: tras un valor que no es un número pintan el siguiente", Math.abs(fillRatio - 0.5) < 0.02 && cardText === "50", `relleno ${fillRatio.toFixed(3)}, cifra «${cardText}»`);
+    const stepSlider = q.getByRole("slider", { name: "Step slider" });
+    await stepSlider.focus();
+    for (let i = 0; i < 3; i++) await q.keyboard.press("ArrowRight");
+    check("slider: con paso decimal entrega 0,3 y no 0,30000000000000004", (await stepSlider.getAttribute("aria-valuenow")) === "0.3" && (await logOf(q)).includes("step:0.3"), `${await stepSlider.getAttribute("aria-valuenow")}`);
+    await q.locator("#seg-before").focus();
+    await q.keyboard.press(TAB);
+    check("pestañas: con la primera desactivada, la elegida es la siguiente y Tab para en ella", (await q.evaluate(() => document.activeElement?.textContent)) === "Week" && (await q.evaluate(() => document.activeElement?.getAttribute("aria-selected"))) === "true", await q.evaluate(() => document.activeElement?.textContent));
+    const disB = await box(q.locator("#dis-button"));
+    await q.mouse.move(disB.x + disB.width / 2, disB.y + disB.height / 2);
+    await q.mouse.down();
+    await sleep(250);
+    const disScale = await scaleOf(q.locator("#dis-button"));
+    await q.mouse.up();
+    const disS = await box(q.locator("#dis-switch"));
+    const knob0 = (await box(q.locator("#dis-switch .mochi-switch__knob"))).width;
+    await q.mouse.move(disS.x + disS.width / 2, disS.y + disS.height / 2);
+    await q.mouse.down();
+    await sleep(300);
+    const knob1 = (await box(q.locator("#dis-switch .mochi-switch__knob"))).width;
+    await q.mouse.up();
+    check("botón e interruptor desactivados: no reaccionan a la pulsación", Math.abs(disScale - 1) < 0.001 && Math.abs(knob1 - knob0) < 0.5, `escala ${disScale}, bolita ${knob0} → ${knob1}`);
+    const liveTimes = await q.locator(".mochi-player__times").first().textContent();
+    await q.getByRole("slider", { name: "Seek Live" }).focus();
+    await q.keyboard.press("ArrowRight");
+    await q.keyboard.press("End");
+    check("reproductor: sin duración conocida no pinta NaN ni salta a ningún sitio", !/NaN|Infinity/.test(liveTimes) && !(await logOf(q)).some(l => l.startsWith("seek:")), `«${liveTimes}» ${await logOf(q)}`);
+    await q.getByRole("slider", { name: "Off scrubber" }).click({ force: true });
+    await q.keyboard.press("ArrowRight");
+    check("barra del reproductor desactivada: no responde al teclado", !(await logOf(q)).some(l => l.startsWith("off-seek:")), `${await logOf(q)}`);
+    const emptyChart = q.getByRole("group", { name: "Empty chart" });
+    await emptyChart.focus();
+    await sleep(500);
+    check("gráfica sin datos: ni punto final ni tooltip vacío", (await emptyChart.locator(".mochi-chart__end").count()) === 0 && (await emptyChart.locator(".mochi-chart__tip").evaluate(e => getComputedStyle(e).visibility)) === "hidden");
+
+    // campo de contraseña: el ojo no mueve el cursor
+    await go5(q, "#/text-field");
+    const pw = q.getByLabel("Password").first();
+    await pw.click();
+    await q.keyboard.type("secret");
+    await q.getByRole("button", { name: "Show password" }).first().click();
+    await sleep(300);
+    await q.keyboard.type("X");
+    check("campo de contraseña: tras pulsar el ojo se sigue escribiendo donde estaba el cursor", (await pw.inputValue()) === "secretX", await pw.inputValue());
+    // botón con estados: activado con Enter, no se queda hundido al volver
+    await go5(q, "#/button");
+    const save = q.getByRole("button", { name: "Save" }).first();
+    await save.focus();
+    await q.keyboard.press("Enter");
+    await sleep(4000);
+    check("botón: activado con Enter, al terminar no se queda hundido", Math.abs((await scaleOf(save)) - 1) < 0.001 && (await save.getAttribute("data-status")) === "idle", `escala ${await scaleOf(save)}, estado ${await save.getAttribute("data-status")}`);
+    // el HTML del servidor: el botón no se estira en una columna y las pestañas se leen
+    const stretch = await q.evaluate(() => {
+      const live = document.querySelector('[data-demo="button-estados"] .mochi-button');
+      const c = live.cloneNode(true);
+      c.removeAttribute("style");
+      c.removeAttribute("data-measured");
+      const col = document.createElement("div");
+      col.style.cssText = "position:fixed;left:0;top:0;display:flex;flex-direction:column;width:400px";
+      col.appendChild(c);
+      document.body.appendChild(col);
+      const w = c.getBoundingClientRect().width;
+      col.remove();
+      return [w, live.getBoundingClientRect().width];
+    });
+    check("botón: sin JavaScript no se estira en una columna", Math.abs(stretch[0] - stretch[1]) < 1.5, `${stretch[0]} frente a ${stretch[1]}`);
+    await go5(q, "#/segmented");
+    const segStatic = await q.evaluate(() => {
+      const c = document.querySelector(".mochi-seg").cloneNode(true);
+      for (const e of c.querySelectorAll("[style]")) e.removeAttribute("style");
+      document.body.appendChild(c);
+      const out = {
+        hi: getComputedStyle(c.querySelector(".mochi-seg__hi")).clipPath,
+        chosen: getComputedStyle(c.querySelector('.mochi-seg__tab[aria-selected="true"]')).backgroundColor,
+        other: getComputedStyle(c.querySelector('.mochi-seg__tab[aria-selected="false"]')).backgroundColor,
+      };
+      c.remove();
+      return out;
+    });
+    check("pestañas: en el HTML del servidor las etiquetas se leen y la elegida va marcada", segStatic.hi.includes("inset(50%)") && segStatic.chosen !== segStatic.other, JSON.stringify(segStatic));
+    // la capa que sale de unas pestañas no se puede enfocar
+    await go5(q, "#/tabs");
+    await q.locator(".mochi-tabs").first().getByRole("tab").first().focus();
+    await q.keyboard.press("ArrowRight");
+    await q.keyboard.press(TAB);
+    const intoLeaving = await q.evaluate(() => !!document.activeElement?.closest("[data-leaving]"));
+    await sleep(800);
+    check("pestañas: Tab justo al cambiar no deja el foco en el panel que sale", !intoLeaving && !(await focusLost(q)), `en el que sale ${intoLeaving}`);
+    // el tooltip describe al elemento cuando dice algo distinto de su nombre
+    await go5(q, "#/_cases/menu-tooltip");
+    await q.locator("#mt2").hover();
+    await sleep(900);
+    const tipId5 = await q.getByRole("tooltip").getAttribute("id");
+    check("tooltip: si dice algo distinto del nombre del elemento, lo describe", !!tipId5 && ((await q.locator("#mt2").getAttribute("aria-describedby")) ?? "").includes(tipId5));
+    await q.mouse.move(5, 5);
+    await sleep(500);
+    // paleta
+    await go5(q, "#/palette");
+    await focusClick(q.getByRole("button", { name: "Open command palette" }).first());
+    await sleep(700);
+    await q.keyboard.type("zzz");
+    await sleep(500);
+    const status = q.locator('.mochi-cmdk [role="status"]');
+    check("paleta: «sin resultados» se anuncia", (await status.count()) === 1 && ((await status.textContent()) ?? "").trim() === "No results");
+    const icon = await box(q.locator(".mochi-cmdk__input svg").first());
+    await q.mouse.click(icon.x + icon.width / 2, icon.y + icon.height / 2);
+    await q.keyboard.press("Escape");
+    await sleep(700);
+    check("paleta: pulsar el panel fuera del campo no la deja sin teclado", (await q.locator(".mochi-cmdk-root").count()) === 0);
+    // (carga nueva: si la paleta anterior se hubiera quedado abierta, taparía esta página)
+    await go5(q, "?fresh=2#/_cases/palette-live", 800);
+    await q.locator("#pal-open").click();
+    await sleep(700);
+    await q.evaluate(() => window.__bump());
+    await sleep(400);
+    const liveRow = q.locator(".mochi-cmdk__row:not([data-hi])").first();
+    const liveLabel = await liveRow.locator(".mochi-cmdk__label").textContent();
+    await liveRow.click();
+    await sleep(600);
+    check("paleta: si los comandos cambian con ella abierta, la fila pinta y ejecuta el de ahora", liveLabel === "Count is 1" && (await logOf(q)).includes("count:1"), `«${liveLabel}» ${await logOf(q)}`);
+    // la lista se asienta aunque el asa pierda el puntero
+    await go5(q, "#/_cases/reorder-remount");
+    const grip = await box(q.locator(".mochi-reorder__handle").first());
+    const gx = grip.x + grip.width / 2, gy = grip.y + grip.height / 2;
+    await q.mouse.move(gx, gy);
+    await q.mouse.down();
+    for (let i = 1; i <= 24; i++) {
+      await q.mouse.move(gx, gy + i * 15);
+      await sleep(16);
+    }
+    await q.mouse.up();
+    await sleep(900);
+    check("lista: si el asa pierde el puntero al levantar la fila, al soltar se asienta", (await q.locator(".mochi-reorder").getAttribute("data-dragging")) === null && (await q.locator('.mochi-reorder__item[data-dragging]').count()) === 0);
+    // quitar algo con el teclado no deja el foco en ningún sitio
+    await go5(q, "#/motion");
+    await q.getByRole("button", { name: "Remove Mix the second track" }).focus();
+    await q.keyboard.press("Enter");
+    await sleep(800);
+    check("presencia: al quitar con el teclado lo que tiene el foco, pasa al control siguiente", (await q.evaluate(() => document.activeElement?.getAttribute("aria-label"))) === "Remove Send stems to Grace", await q.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.tagName));
+    await q.close();
+
+    // el mensaje de un campo que ya venía pintado no se recoge y vuelve a crecer al cargar
+    const tf = await open();
+    await tf.addInitScript(() => {
+      const h = (window.__msg = []);
+      const t0 = performance.now();
+      const tick = () => {
+        const el = document.querySelector(".mochi-field[data-invalid] .mochi-field__msg");
+        if (el) h.push(el.getBoundingClientRect().height);
+        if (performance.now() - t0 < 1500) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    await tf.goto(URL_ + "?fresh=1#/text-field");
+    await sleep(1700);
+    const msgH = await tf.evaluate(() => window.__msg);
+    check("campo: el mensaje que ya estaba al cargar no crece desde cero", msgH.length > 5 && Math.min(...msgH) > Math.max(...msgH) - 1, `alto de ${Math.min(...msgH)} a ${Math.max(...msgH)} en ${msgH.length} fotogramas`);
+    await tf.close();
+
+    // sitio de pruebas
+    const narrow = await open({ viewport: { width: 320, height: 700 } });
+    await go5(narrow, "#/colors");
+    check("sitio: «Colores» no se sale por la derecha a 320 px y tiene título", await narrow.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1 && document.querySelectorAll("h1").length === 1), `ancho ${await narrow.evaluate(() => document.documentElement.scrollWidth)}`);
+    await narrow.close();
+    const phone = await open({ viewport: { width: 320, height: 700 } });
+    await go5(phone, "#/demo/p/field-notes", 1800);
+    const dotWithChip = await phone.evaluate(() => {
+      const p = document.querySelector(".studio-head p"), chip = p.querySelector(".studio-status");
+      const walker = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+      let tn = null;
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) if (n.textContent.includes("·")) tn = n;
+      const r = document.createRange();
+      const i = tn.textContent.lastIndexOf("·");
+      r.setStart(tn, i);
+      r.setEnd(tn, i + 1);
+      const a = r.getBoundingClientRect(), b = chip.getBoundingClientRect();
+      return Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2) < 8;
+    });
+    check("Studio en una pantalla estrecha: el último «·» de la cabecera va en la misma línea que el estado", dotWithChip);
+    await phone.close();
+    const shortWin = await open({ viewport: { width: 1280, height: 720 } });
+    // con Tab de verdad: el foco puesto por código no desplaza la columna en WebKit
+    await shortWin.locator(".nav a:not(.nav__brand)").first().focus();
+    const covered = [];
+    let walked = 0;
+    for (let i = 0; i < 40; i++) {
+      await shortWin.keyboard.press(TAB);
+      const at = await shortWin.evaluate(() => {
+        const a = document.activeElement;
+        if (!(a instanceof HTMLAnchorElement) || !a.closest(".nav")) return null;
+        const b = a.getBoundingClientRect();
+        return { name: a.textContent, seen: document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest("a") === a };
+      });
+      if (!at) break;
+      walked++;
+      if (!at.seen) covered.push(at.name);
+    }
+    check("sitio: al recorrer con Tab los enlaces de la columna lateral, ninguno queda tapado por el selector de tema", walked > 20 && covered.length === 0, `${walked} enlaces; tapados: ${covered.join(", ")}`);
+    await shortWin.close();
+    if (CHROMIUM) {
+      const fc5 = await open({ forcedColors: "active" });
+      await go5(fc5, "#/text-field");
+      const errOutline = await fc5.locator(".mochi-field[data-invalid] .mochi-field__box").first().evaluate(e => `${getComputedStyle(e).outlineStyle} ${getComputedStyle(e).outlineWidth}`);
+      const current = await fc5.locator('.nav a[aria-current="page"]').evaluate(e => getComputedStyle(e).forcedColorAdjust);
+      check("alto contraste: un campo con error lleva contorno y la página actual del sitio se distingue", errOutline === "solid 2px" && current === "none", `${errOutline}, ${current}`);
+      await fc5.close();
+    }
+    // paleta en táctil: tocar el fondo la cierra y el toque no llega a lo de debajo
+    const touch = await open({ viewport: { width: 390, height: 844 }, hasTouch: true });
+    await go5(touch, "#/demo", 1800);
+    await touch.locator(".studio-bar").getByRole("button").first().tap();
+    await sleep(800);
+    const palOpen = (await touch.locator('.mochi-cmdk-root[data-state="open"]').count()) === 1;
+    const card = await box(touch.locator(".studio-projects li a").nth(2));
+    await touch.touchscreen.tap(card.x + card.width / 2, card.y + card.height / 2);
+    await sleep(900);
+    check("paleta en táctil: tocar el fondo la cierra sin pulsar lo de debajo", palOpen && (await touch.locator(".mochi-cmdk-root").count()) === 0 && (await touch.evaluate(() => location.hash)) === "#/demo", `abierta ${palOpen}, después ${await touch.evaluate(() => location.hash)}`);
+    await touch.close();
+    // «reducir movimiento»: el slider no rebota contra el límite
+    const calm = await open({ reducedMotion: "reduce" });
+    await go5(calm, "#/slider");
+    const vol = calm.getByRole("slider", { name: "Volume" });
+    await vol.focus();
+    await calm.keyboard.press("End");
+    await sleep(300);
+    const bump = sampleFrames(calm, () => document.querySelector('[role="slider"][aria-label="Volume"] .mochi-slider__shape').getBoundingClientRect().width, 400);
+    await calm.keyboard.press("ArrowRight");
+    const bw = (await bump).filter(x => x !== null);
+    check("slider: con «reducir movimiento» no rebota contra el límite", Math.max(...bw) - Math.min(...bw) < 0.5, `ancho de ${Math.min(...bw)} a ${Math.max(...bw)}`);
+    await calm.close();
+
+    // modo desarrollo (React renderiza dos veces)
+    const dv = await open({ viewport: { width: 700, height: 700 } });
+    await dv.addInitScript(() => {
+      const w = (window.__pw = []);
+      const t0 = performance.now();
+      const tick = () => {
+        const el = document.querySelector(".mochi-player");
+        // el ancho que escribe el muelle (el hueco lo recorta: la caja mediría siempre lo mismo)
+        if (el && el.style.width) w.push(Math.round(parseFloat(el.style.width)));
+        if (performance.now() - t0 < 1500) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    await dv.goto(DEV_URL + "#/_cases/player-narrow");
+    await sleep(1700);
+    const widths = [...new Set(await dv.evaluate(() => window.__pw))];
+    check("desarrollo: el reproductor en un hueco estrecho se coloca al cargar, no se anima", widths.length <= 2 && widths.includes(200), widths.join(","));
+    await dv.goto(DEV_URL + "#/palette");
+    await sleep(600);
+    await focusClick(dv.getByRole("button", { name: "Open command palette" }).first());
+    await sleep(700);
+    await dv.keyboard.press("Escape");
+    await sleep(700);
+    check("desarrollo: al cerrar la paleta con Esc el foco vuelve a su botón", (await dv.evaluate(() => document.activeElement?.getAttribute("aria-label"))) === "Open command palette", await focusedName(dv));
+    await dv.close();
+  }
 
   check("sin errores en la consola", errors.length === 0, errors.join(" | "));
 } catch (e) {

@@ -1,6 +1,9 @@
 # Siguientes componentes de Mochi
 
-> **Actualizado:** 2026-10-01. Los 11 fallos de la cuarta revisión y uno más del arrastre,
+> **Actualizado:** 2026-11-30. Quinta revisión, de toda la librería y el sitio de pruebas: sus
+> 41 hallazgos están corregidos, cada uno con su prueba, y subidos a GitHub como la 0.3.2
+> (2026-11-30, para que `phsport-app` la instale por versión); ocho más
+> esperan decisión del usuario (ver «Bloqueos»). Lo anterior (2026-10-01): los 11 fallos de la cuarta revisión y uno más del arrastre,
 > arreglados y subidos; después, la batería también en WebKit, el botón hundido y el alto
 > contraste de todos los componentes, también subidos. Traspaso temporal: acento cambiado a matcha, rojo de error añadido
 > y componentes nuevos hechos y probados: campo de texto, diálogo y hoja, menú, selector y
@@ -212,6 +215,104 @@ interacción en verde y su ficha publicada en el sistema de diseño.
   cambiar los datos. Del 9, además del acordeón y el selector, el campo de texto y el panel de
   pestañas (también marcaban el foco con sombra). Para el 3 y el 4 hay un caso oculto nuevo,
   `#/_cases/reorder-live`.
+- **Quinta revisión independiente (2026-11-17):** toda la librería y el sitio de pruebas, con
+  cinco revisores de contexto limpio (capas que se abren; resto de componentes; accesibilidad y
+  estilos; Next.js, instalación y peso; Astro, React 18.2/18.3/19 e hidratación) y el fallo ya
+  conocido del botón que desaparece. Los de componentes, capas y accesibilidad se volvieron a
+  ejecutar antes de apuntarlos; de los de Next.js y Astro, que reprodujo su revisor, se
+  repitieron el 4, el 30 (`as={Link}`), el 32 y el 33 (lo que no responde en un `.astro`). El
+  31 (peso con webpack) y el salto al hidratar en Next.js quedan con la medida del revisor.
+  **Corregidos todos el 2026-11-17; subidos en la 0.3.2 el 2026-11-30**; cómo quedó lo que no es evidente
+  está en «Decisiones tomadas», y las pruebas, en «Verificación realizada». Librería:
+  1. (Grave) Si el botón que abrió `Dialog`, `Popover`, `Menu` o `Select` desaparece con la capa
+     abierta, al cerrarse la forma vuelve, opaca, al hueco donde estaba y el foco cae en
+     `<body>` (en Studio, al borrar un proyecto desde su fila). `Drawer` y la paleta pierden el
+     foco igual.
+  2. (Grave) `Toast`: tras pulsar su acción («Undo») con el puntero o el foco encima, la pausa
+     se queda puesta y los avisos siguientes no se van nunca.
+  3. (Grave) En WebKit, con Tab a secas (Safari se salta los botones), el foco sale de `Dialog`
+     y `Drawer` a la página de detrás, que se puede manejar; en `Popover` sale y el panel queda
+     abierto. La batería navegaba con Opción+Tab y no lo veía.
+  4. (Grave) Next.js 16 en desarrollo: `Tooltip`, `Popover` o `Menu` con su botón escritos en un
+     componente de servidor tumban la página («React.Children.only expected…»): el hijo llega
+     como referencia diferida.
+  5. Reabrir `Dialog`, `Drawer` o `Popover` mientras se cierran (100–250 ms después) deja el foco
+     fuera: se enfoca dentro de algo todavía `inert`.
+  6. `Drawer`: arrastrar dentro de una capa hija (la lista de un `Select`, un `Dialog`) mueve y
+     cierra el panel; un clic con 10 px de movimiento en un menú hijo no elige.
+  7. `ContextMenu`: responde a eventos de capas hijas de su zona (pulsación larga sobre el fondo
+     de un menú abierto: abre el de la fila equivocada; clic derecho en un campo de un diálogo
+     hijo: anula el menú del navegador).
+  8. Paleta en táctil: tocar el fondo la cierra y el toque pulsa lo de debajo.
+  9. Una ventana, panel lateral o paleta abiertos desde un `Popover`, `Menu` o `Select` quedan
+     debajo de su fondo invisible (z-index 1000 frente a 1050): el primer clic no llega.
+  10. Formularios: `Select` y `Switch`, tras reiniciar el formulario, enseñan una cosa y envían
+      otra; `Switch` desactivado se envía; `TextField` no controlado no se reinicia.
+  11. Paleta: el foco no vuelve cuando la orden abre un `Dialog` (al cerrarlo, `<body>`) ni, en
+      modo desarrollo, al cerrarla con Esc.
+  12. Un valor `NaN` en `Slider` o `ChartCard` deja el muelle congelado y pidiendo fotogramas
+      sin fin aunque después llegue un número (el mismo fallo que se arregló solo en `Progress`).
+  13. Campo de contraseña: pulsar el ojo con el ratón manda el cursor al principio (Chromium).
+  14. Un `Button` con estados se queda hundido (0,965) tras activarlo con Enter.
+  15. `ReorderList` se queda bloqueada (fila levantada, desplazamiento automático en marcha) si
+      el asa pierde la captura del puntero, p. ej. si `renderItem` la pinta en otro sitio al
+      arrastrar.
+  16. `MediaPlayer` y `Scrubber`: con duración `NaN` o `Infinity` pintan «-NaN:NaN» y llaman a
+      `onSeek(NaN)`; `Scrubber` desactivado responde al teclado tras un clic; en modo desarrollo
+      el reproductor anima su ancho al cargar.
+  17. HTML del servidor, antes de hidratar o sin JavaScript: las etiquetas de
+      `SegmentedControl`, `Tabs` y `ChartCard` no se leen (negro sobre negro); `Button` con
+      `status` «loading» o «success» mide 0 px de ancho; `Select sm`, `CommandPaletteTrigger` y
+      `MorphBox` con `height` salen más bajos y saltan 18–32 px al hidratar; el mensaje de
+      `TextField` se recoge y vuelve a crecer; `Button` y `LinkButton` se estiran en una columna
+      flex o una rejilla.
+  18. `LineChart`: sin datos pinta un punto en la esquina y un tooltip vacío; igual con el índice
+      activo fuera de rango; con etiquetas repetidas, claves duplicadas y filas viejas en la
+      tabla para lectores de pantalla.
+  19. `Slider`: con `step` decimal entrega 0,30000000000000004; el rebote contra el límite con
+      el teclado ignora «reducir movimiento».
+  20. `SegmentedControl` con la primera opción desactivada y sin valor: Tab se salta el control.
+      La capa que sale de `Swap` (un panel de `Tabs`) sigue siendo enfocable y el foco acaba en
+      `<body>`.
+  21. `Button` y `Switch` desactivados reaccionan a la pulsación.
+  22. Paleta: si `commands` cambia con ella abierta, la fila pinta y ejecuta (con clic) el
+      comando viejo; pulsar el panel fuera del campo la deja sin teclado (Esc no la cierra).
+  23. `Menu` dentro de `Dialog` o `Drawer`: Tab con el menú abierto se salta la trampa de foco.
+      Un clic fuera de un `Menu` deja el foco en `<body>`.
+  24. Al redimensionar con la capa abierta, `Popover`, `Menu` y `Select` no siguen a su botón; y
+      `Popover`, al cruzar 640 px, vuelve a montar su contenido (se pierde lo escrito).
+  25. `Toast`: pulsar su acción con el teclado deja el foco en `<body>`.
+  26. Lectores de pantalla: `Select md` dice la etiqueta dos veces; la paleta sin resultados es
+      una lista sin opciones y no anuncia «No results»; en `Tabs`, `aria-controls` de las no
+      elegidas apunta a ids que no existen; `Tooltip` repite como descripción el nombre.
+  27. Con colores forzados, el error no se distingue en el propio control (campo, casilla,
+      radio).
+  28. `nearestIndex` (una función pura) no se puede llamar desde un componente de servidor.
+  29. Optimización medida: los iconos no se podan; importar uno, o un componente que use uno,
+      arrastra los 26 (1,0–1,15 kB comprimido de más).
+
+  Documentación (README): 30. `LinkButton as={Link}` desde un componente de servidor rompe la
+  compilación en Next 16, y «se usan directamente desde componentes de servidor» no vale para
+  los que piden funciones; 31. con webpack, importar un componente desde servidor envía la
+  librería entera (41,6 kB frente a 4,9 con `optimizePackageImports`); 32. tras
+  `--install-links`, otro `npm install` sin la opción lo convierte en enlace y falla (React
+  duplicado); 33. en Astro, los que envuelven a su botón y los compuestos no se pueden
+  escribir directamente en un `.astro`; sin isla, `ChartCard` enseña «0» y el progreso sin
+  valor no se ve.
+
+  Sitio de pruebas: 34. «Colores» se sale 36 px a 320 px de ancho; 35. Studio, borrar desde los
+  ajustes del proyecto: la ventana desaparece de golpe, la página que sale enseña «This project
+  doesn’t exist anymore» y el foco se pierde; 36. Studio en móvil: el «·» de la cabecera del
+  proyecto queda solo en una línea; 37. al enfocar con Tab, los últimos enlaces de la columna
+  lateral quedan tapados por el selector de tema; 38. con colores forzados, la página actual no
+  se distingue en la navegación; 39. «Colores» sin `h1` y, en Studio, el acordeón salta de `h1`
+  a `h3`; 40. Studio: texto atenuado sobre superficies en tono de lienzo a 4,44:1; 41. en
+  «Movimiento», quitar una tarea con el teclado deja el foco en `<body>`.
+
+  Lo que pide una decisión del usuario está en «Bloqueos». Firefox no se pudo mirar: el
+  Playwright del repo (1.63) pide una versión de Firefox que no está instalada. Los casos
+  ocultos nuevos para las pruebas: `#/_cases/lost-origin`, `forms-reset`, `odd-values`,
+  `layers`, `reorder-remount`, `palette-live` y `player-narrow`.
 - **LinkButton (2026-10-01, versión 0.3.0, etiqueta `v0.3.0`):** el botón cuando lleva a otra página, pedido al
   empezar a usar Mochi en `ph-sport-web` (allí casi todos los botones son enlaces). Es un `<a>`
   (o el enlace del framework con `as`, p. ej. `Link` de Next.js) con la forma, tamaños,
@@ -329,6 +430,38 @@ interacción en verde y su ficha publicada en el sistema de diseño.
   (ventana, menú, panel, tooltip…) se pinta al final de `<body>`: un cambio en un contenedor
   no le llega (igual que `data-theme`, que va en `<html>`).
 
+- **Quinta revisión (2026-11-17), lo que no se deduce a simple vista del código:**
+  - **Botón desaparecido.** Si al cerrar ya no está quien abrió la capa (desmontado, oculto,
+    dentro de algo `inert` o saliendo en un `Presence` o un `Swap`), la capa no viaja a su
+    hueco: se desvanece donde está con `fadeOut` (la ventana, como una ventana sin botón; menú,
+    panel y lista, sin moverse) y el foco pasa al control que le seguía en la página, o al
+    anterior si era el último. Sin prop nueva. Vive en `useLostOpener`, `isGone` y `focusNear`
+    (`src/internal/overlay.ts`); se mira al cerrar y, sin medir, en cada fotograma del cierre
+    (el botón puede irse a mitad, p. ej. al cambiar de página). `Presence`, al salir con el
+    foco dentro, hace lo mismo.
+  - **Tab en Safari.** La trampa de foco deja hacer al navegador y, si tras un Tab el foco ha
+    acabado fuera de la capa, lo devuelve al control siguiente (`keepTabInside`). En Chromium no
+    cambia nada. Tomar siempre el control del Tab se descartó: en Chromium dejaría sin
+    alcanzar lo que no está en la lista de enfocables (`<summary>`, una zona desplazable).
+  - **Capas al mismo nivel.** Paleta, ventana, menú, panel flotante y lateral comparten
+    `z-index: 1000`; como cada una se añade a `<body>` al abrirse, la última abierta queda
+    encima (antes menú y panel iban a 1050 y tapaban a la ventana que abrían).
+  - **Tamaño fijado desde el servidor.** `MorphBox` pone en línea el `width` y el `height`
+    que recibe ya en el primer pintado; `.mochi-morph` sin medir se ciñe a su contenido
+    (`width: fit-content`). La capa resaltada de las pestañas nace oculta y, hasta que llega
+    JavaScript, la elegida se marca en su propia pestaña.
+  - **El tooltip no describe si repite el nombre.** Con el mismo texto que el `aria-label`
+    del elemento no se añade `aria-describedby`.
+  - **Un valor que no es un número no mueve nada.** `useSprings` ignora un destino `NaN` o
+    infinito (arreglado antes solo en `Progress`): se queda el último valor válido.
+  - **`nearestIndex`** vive en `src/components/chartMath.ts`, sin `"use client"`, como el
+    filtro de la paleta: se puede llamar desde un componente de servidor.
+  - **Iconos.** Cada uno se crea con una llamada marcada como pura y su dibujo va en una
+    función: importar uno ya no arrastra los 26 (un icono, de 1,43 a 0,39 kB comprimido).
+    La librería entera pasa de 40,8 a 42,4 kB por los arreglos (esbuild, minificado y
+    comprimido, sin React; los 42,4 kB que figuran más arriba, del 2026-09-29, se midieron
+    de otra forma y no son comparables).
+
 ## Intentos fallidos
 
 - **React 18 junto al 19 como alias de npm** (`react18@npm:react@18.3.1`) para comprobar las
@@ -353,6 +486,56 @@ interacción en verde y su ficha publicada en el sistema de diseño.
   comprobador lo inserta ahora con una función.
 
 ## Verificación realizada
+
+El 2026-11-30, antes de subir la 0.3.2 (los mismos archivos que el 2026-11-17 más el cambio de
+versión): `npm run typecheck` sin errores, `npm test` 92/92, `npm run design-system` 48/48,
+`npm run test:e2e` 321/321 en Chromium y 315/315 en WebKit.
+
+El 2026-11-17, tras los arreglos de la quinta revisión (subidos en la 0.3.2 el 2026-11-30):
+- `npm run typecheck`: sin errores. `npm test`: 92/92 (diez nuevas: el botón que llega sin
+  resolver desde un componente de servidor, tamaños fijados en el HTML del servidor, pestañas
+  con la primera desactivada y su `aria-controls`, la etiqueta del selector, interruptor
+  desactivado, tiempos sin número, gráfica sin datos, `nearestIndex` sin «use client», iconos
+  puros). `npm run design-system`: 48/48 vistas previas con React 18.3.
+- `npm run test:e2e`: 321/321 en Chromium; `E2E_BROWSER=webkit npm run test:e2e`: 315/315.
+  Son 56 comprobaciones nuevas (55 en WebKit: la de colores forzados solo va en Chromium), en
+  el bloque «quinta revisión» del final de `test/e2e.mjs`. Una antigua cambió de expectativa:
+  el tooltip ya no añade `aria-describedby` cuando repite el nombre del botón.
+- Las nuevas, pasadas sobre el código anterior (copia aparte de 60cf4a5): fallan 51, cada una
+  con el síntoma de su hallazgo (la ventana acaba en el hueco del botón a opacidad 1, «Xsecret»,
+  el aviso sigue a los 5 s, `locked=on` en el formulario, 62 fotogramas pedidos en reposo, el
+  reproductor pasando de 232 a 200 px al cargar…). Las otras cinco: tres son el Tab a secas de
+  Safari, que solo falla en WebKit (medido antes con el script del revisor: el foco iba a
+  `BODY` y a la página de detrás; ahora pasan en la batería de WebKit), y dos son
+  comprobaciones de control (lo que ya iba bien y tiene que seguir yendo).
+- Botón desaparecido, medido fotograma a fotograma antes y después en Chromium y WebKit
+  (ventana, menú, panel flotante, selector y los dos flujos de Studio): antes, la forma
+  acababa en el rectángulo del botón a opacidad 1 y el foco en `<body>`; ahora se queda en su
+  sitio, baja a opacidad 0 en unos 200 ms y el foco pasa al control siguiente.
+- Next.js 16.4.6 en desarrollo (proyecto fuera del repo): con la 0.3.1, las páginas con un
+  `Tooltip` o un `Popover` escritos en un componente de servidor dan «This page couldn’t
+  load»; con la compilación de ahora, 0 errores y el tooltip y el panel se abren, en
+  Chromium y WebKit. `LinkButton as={Link}` desde servidor rompe `next build` y reexportado
+  desde un archivo de cliente compila.
+- Astro 7.4.12 (con Node 24; fuera del repo) con la compilación de ahora: 26/26 interacciones
+  como isla, consola limpia, y el desplazamiento de maquetación al hidratar baja de 0,0024 a
+  0 (ya no saltan el botón «cargando» ni el selector `sm`). `Menu`, `Popover` y `Tooltip`
+  escritos directamente en un `.astro` siguen sin responder y `Accordion` sale vacío: es lo
+  que ahora dice el README.
+- Instalación local: tras `--install-links`, otro `npm install` deja un enlace y falla
+  («Cannot read properties of null (reading 'useRef')»); con `install-links=true` en
+  `.npmrc` se queda la copia y renderiza.
+- Peso (esbuild, minificado y comprimido, sin React): un icono, de 1,43 a 0,39 kB; `Accordion`,
+  de 4,61 a 3,48; `Toaster`, de 5,55 a 4,75; `TextField`, de 6,62 a 5,97; `Select`, de 10,19 a
+  9,79; `Button`, de 4,08 a 4,17; la librería entera, de 40,84 a 42,42.
+- Sitio de pruebas: barrido de las 29 rutas en claro y oscuro a 1280, 390 y 320 px, antes y
+  después (174 capturas cada vez): después, ningún desborde ni error de consola. Capturas
+  revisadas a ojo, y en el navegador integrado: ventana, panel flotante, hoja en móvil,
+  pestañas, campos, «Colores» y Studio, en claro y oscuro.
+- Sin repetir aquí (queda la medida del revisor): el peso con webpack en Next.js 14 (41,6 kB
+  frente a 4,9 con `optimizePackageImports`) y el salto al hidratar en Next.js. Firefox no
+  arrancó. La pulsación larga del menú contextual sobre una capa hija no tiene prueba propia
+  (sí el clic derecho, que pasa por la misma comprobación).
 
 El 2026-10-01, tras la pulsación con CSS (0.3.1): `npm run test:e2e` 265/265 en Chromium y
 260/260 en WebKit (nueva: el HTML del servidor, sin JavaScript, se hunde a 0,965 al pulsarlo y
@@ -465,10 +648,10 @@ El 2026-09-29, tras el último cambio de código:
   que lo vea el usuario.
 
 Sin comprobar: Safari de escritorio real (sí WebKit con Playwright y Safari del simulador de
-iOS) y el brillo del esqueleto en iOS, Firefox, pantallas táctiles reales,
+iOS; el arreglo del Tab a secas se ha probado solo en ese WebKit) y el brillo del esqueleto en iOS, Firefox, pantallas táctiles reales,
 lectores de pantalla reales, alto contraste real de Windows (solo emulado en Chromium), la
-página del sistema de diseño vista dentro de claude.ai y los proyectos Next.js y Astro con los
-componentes nuevos.
+página del sistema de diseño vista dentro de claude.ai, el coste en la tarjeta gráfica
+(desenfoques y sombras) y un iPhone real con los arreglos de la quinta revisión.
 
 ## Bloqueos
 
@@ -476,13 +659,48 @@ Esperan decisión del usuario:
 - **Mochi sin React para webs estáticas.** Propuesta de la sesión de `ph-sport-web`: exponer
   los estilos y estados de los componentes interactivos como clases, para moverlos con
   JavaScript propio sin cargar React. Hoy esa web rehace a mano esas piezas con las curvas de
-  Mochi (dos sitios donde mantener lo mismo).
+  Mochi (dos sitios donde mantener lo mismo): `src/scripts/ph-motion.ts` (~400 líneas:
+  acordeón, control segmentado, selector que crece desde el botón, raíl arrastrable con
+  estirón y muelle, tooltip que viaja, botón de copiar con check) y `src/styles/ph-ui.css`.
+- **Huecos de tema que encontró `ph-sport-web` (2026-10-01)**, compensados allí en
+  `src/styles/mochi-phsport.css` (bloque provisional) y en su `docs/hallazgos-abiertos.md`:
+  1. El radio del botón está fijo en píldora (`border-radius: 9999px` en `.mochi-morph` y
+     `.mochi-button`, y el muelle de MorphBox lo pone en línea como media altura); la marca
+     pide rectángulo redondeado. Propuesta: `--mochi-radius-button` (por defecto, píldora). Ojo:
+     con JavaScript el radio lo pinta el muelle, así que el valor tiene que leerlo MorphBox.
+  2. `accent` usa `--mochi-shadow-surface`, que sobre fondo oscuro no se ve. Propuesta:
+     `--mochi-shadow-accent` (y la web pide además elevación al pasar el ratón, que hoy no está
+     en el idioma de Mochi).
+  3. Peso 520 en `--mochi-text-label` y en el botón `lg`: con una fuente de pesos fijos (Söhne:
+     400, 600, 700) se pinta 600. Propuesta: el peso como valor propio (`--mochi-weight-label`).
+- **De la quinta revisión (2026-11-17)**, con caso medido pero cuyo arreglo cambia el aspecto,
+  la interfaz pública o `package.json`:
+  1. `SegmentedControl` y `Tabs` sin `fullWidth`: una etiqueta mucho más larga que las demás se
+     monta sobre las vecinas (celdas de 98 px, texto de 172). Opciones: todas del ancho de la
+     más larga, o cada una al menos del ancho de su texto. Las dos cambian algo los anchos de
+     hoy.
+  2. Tema oscuro: el anillo de foco de la pestaña elegida queda sobre el indicador blanco a
+     1,84:1 (mínimo 3:1), y el del enlace de la página actual del sitio a 1,65:1.
+  3. Áreas de toque por debajo de 40 px: casilla 22 de alto, radio `sm` 18, interruptor 32 y
+     24, pestañas 36 y 30, botón `sm` 36, asa de la lista 32, barra del reproductor 24, acción
+     del aviso 36. Ampliarlas sin que se vea pide más separación entre filas.
+  4. La tipografía va en px: no sigue el tamaño de letra por defecto del navegador (el zoom de
+     página sí funciona). Pasar a `rem` exige soltar los altos fijos.
+  5. Sitio, en claro: la etiqueta «nuevo» a 2,81:1 y el texto de error sobre las tarjetas de
+     ejemplo a 4,27:1 (mínimo 4,5:1).
+  6. Un proyecto CommonJS: TypeScript lo acepta y Node falla (`exports` solo tiene la condición
+     `import`). Cambiarla por `default` lo arregla; es un cambio en `package.json`.
+  7. `ChartCard` renderizado en el servidor enseña «0» y la gráfica vacía hasta que llega
+     JavaScript. Pintar la cifra final cambia la animación de la cuenta.
+  8. Un campo con error, al enfocarlo, casi no cambia (el filo rojo pasa de 1,5 a 2 px).
 - Publicar el sistema de diseño con las seis fichas nuevas (está generado en
   `design-system/project/`, sin publicar). Hay un icono nuevo, `GripIcon`: al publicar hay que
   subirlo y apuntar su id en `design-system-src/uploads.json`.
 
 ## Próximos pasos
 
+0. Decidir los ocho puntos de la quinta revisión que esperan al usuario (ver «Bloqueos»). Sus
+   41 arreglos ya están subidos en la 0.3.2.
 1. Que el usuario pruebe en su iPhone el panel lateral (arrastre), la lista (asa en táctil),
    Studio con el menú nuevo y el punto del check del anillo (ya arreglado), y en Safari los
    arreglos de movimiento.
@@ -513,6 +731,14 @@ Esperan decisión del usuario:
   casilla y elige un radio): es lo único que prueba React 18 de forma repetible. Para más, las
   revisiones montan una aplicación de pruebas fuera del repo que importa `src/` con React 18.2 o
   18.3 por alias de Vite (`/tmp/claude-501/mochi-repro`, temporal: puede no existir).
+- En la batería, casi todo navega con `TAB` (Opción+Tab en WebKit). Las comprobaciones «con
+  Tab a secas» usan Tab sin más a propósito: en WebKit es lo que hace Safari por defecto
+  (saltarse los botones) y así se ve que el foco no sale de una capa.
+- Con `npm run dev` abierto mientras se editan archivos, la consola del navegador enseñó a
+  veces «createRoot() on a container that has already been passed…» y errores de
+  `removeChild` (2026-11-17). Se van al recargar la página y no salen en las baterías, que
+  comprueban la consola en la versión compilada y en modo desarrollo. Causa sin determinar:
+  regenerar los valores (`npm run tokens`) no lo provoca (recarga la página entera).
 - Los casos límite que usan las pruebas están en páginas ocultas del sitio
   (`playground/cases.tsx`, `#/_cases/<nombre>`); no salen en el menú.
 - Al publicar el sistema de diseño puede aparecer una versión más nueva que la local: suele ser

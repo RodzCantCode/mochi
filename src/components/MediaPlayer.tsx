@@ -9,6 +9,7 @@ import { springs, swap as SWAP } from "../tokens.js";
 import { useControllable } from "../internal/useControllable.js";
 import { formatTime } from "../internal/format.js";
 import { useElementSize } from "../internal/useElementSize.js";
+import { useIsoLayoutEffect } from "../internal/useIsoLayoutEffect.js";
 import { cx } from "../internal/cx.js";
 import { NextIcon, PreviousIcon } from "../icons/index.js";
 
@@ -59,7 +60,9 @@ export interface ScrubberProps {
   "aria-label"?: string;
 }
 
-export function Scrubber({ value, duration, onSeek, onScrub, disabled, tabIndex, className, style, "aria-label": label = "Seek" }: ScrubberProps) {
+export function Scrubber({ value, duration: rawDuration, onSeek, onScrub, disabled, tabIndex, className, style, "aria-label": label = "Seek" }: ScrubberProps) {
+  // sin duración conocida (NaN antes de cargar el audio, Infinity en una emisión) no hay a dónde saltar
+  const duration = Number.isFinite(rawDuration) && rawDuration > 0 ? rawDuration : 0;
   const root = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLSpanElement>(null);
   const fill = useRef<HTMLSpanElement>(null);
@@ -105,6 +108,7 @@ export function Scrubber({ value, duration, onSeek, onScrub, disabled, tabIndex,
     setScrub(null);
   };
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (disabled || !duration) return;
     const d =
       e.key === "ArrowRight" || e.key === "ArrowUp" ? 5 :
       e.key === "ArrowLeft" || e.key === "ArrowDown" ? -5 :
@@ -281,7 +285,11 @@ export function MediaPlayer(props: MediaPlayerProps) {
     },
     { immediate: firstMeasure },
   );
-  if (room !== undefined) everMeasured.current = true;
+  // se apunta cuando ya se ha pintado: en desarrollo React renderiza dos veces seguidas y, si se
+  // apuntara al renderizar, la segunda pasada animaría la primera medida
+  useIsoLayoutEffect(() => {
+    if (room !== undefined) everMeasured.current = true;
+  });
 
   const hidden = !open;
   return (

@@ -19,6 +19,7 @@ import { useSprings } from "../motion/useSprings.js";
 import { springs, swap as SWAP } from "../tokens.js";
 import { markSizing, useLiveHeight, verticalChrome } from "../internal/useElementSize.js";
 import { useIsoLayoutEffect } from "../internal/useIsoLayoutEffect.js";
+import { focusNear } from "../internal/overlay.js";
 import { cx } from "../internal/cx.js";
 
 export type PresenceEffect = "blur" | "rise" | "fade";
@@ -107,10 +108,13 @@ export function Presence({ show, children, effect = "blur", collapse = false, ap
     committedShow.current = show;
     if (el.current) chrome.current = verticalChrome(el.current);
   });
-  // mientras sale no se puede usar (ni con teclado ni con lector de pantalla)
+  // mientras sale no se puede usar (ni con teclado ni con lector de pantalla). Si el foco estaba
+  // dentro (p. ej. en el botón que lo quita), pasa al control siguiente en vez de perderse
   useEffect(() => {
     const e = el.current as (HTMLElement & { inert?: boolean }) | null;
-    if (e) e.inert = !show;
+    if (!e) return;
+    if (!show && e.contains(document.activeElement)) focusNear(e);
+    e.inert = !show;
   }, [show, mounted]);
 
   if (!mounted) return null;

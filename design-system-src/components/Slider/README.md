@@ -19,4 +19,5 @@ Para valores continuos que se ajustan a ojo: volumen, brillo, zoom. Para un núm
 - Pista `surface`, relleno `fill`. El icono cambia de `on-surface` a `on-fill` justo donde lo cruza el relleno.
 - Pulsar lleva el valor a ese punto; arrastrar lo mueve a la par del puntero.
 - Al pasarte del límite, la forma crece con resistencia creciente (nunca más de un tercio de su ancho) y adelgaza un poco; al soltar vuelve con `back` y la velocidad que llevaba.
-- Flechas ±`step`, RePág/AvPág ±10 `step`, Inicio y Fin. Empujar contra el límite con el teclado da un rebote corto.
+- Flechas ±`step`, RePág/AvPág ±10 `step`, Inicio y Fin. Empujar contra el límite con el teclado da un rebote corto (no con «reducir movimiento»).
+- El valor que entrega va redondeado a los decimales de `step` (con `step={0.1}`, 0,3 y no 0,30000000000000004).

@@ -5,6 +5,7 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { useSprings, now } from "../motion/useSprings.js";
 import { rubberBand } from "../motion/spring.js";
+import { prefersReducedMotion } from "../motion/reducedMotion.js";
 import { springs } from "../tokens.js";
 import { useControllable } from "../internal/useControllable.js";
 import { useElementSize } from "../internal/useElementSize.js";
@@ -31,6 +32,11 @@ export interface SliderProps {
 }
 
 const H = 48;
+const decimalsOf = (n: number) => {
+  const s = String(n);
+  const dot = s.indexOf(".");
+  return dot < 0 ? 0 : Math.min(20, s.length - dot - 1);
+};
 const ICON = 22;
 const ICON_X = 15;
 
@@ -50,7 +56,9 @@ export function Slider({
 }: SliderProps) {
   const [v, setV] = useControllable(value, defaultValue ?? min, onValueChange);
   const span = max - min || 1;
-  const snap = (x: number) => Math.min(max, Math.max(min, Math.round((x - min) / step) * step + min));
+  // redondeado a los decimales de `step` y `min`: sin ello, 0,1 × 3 es 0,30000000000000004
+  const places = Math.max(decimalsOf(step), decimalsOf(min));
+  const snap = (x: number) => Math.min(max, Math.max(min, +(Math.round((x - min) / step) * step + min).toFixed(places)));
   const frac = (x: number) => (x - min) / span;
   const f = frac(v);
 
@@ -146,8 +154,10 @@ export function Slider({
     e.preventDefault();
     if (next === v && delta) {
       // empuja contra el límite: rebote corto hacia fuera y vuelta
-      handle.springs.s.setState(0, Math.sign(delta) * 320, now());
-      handle.kick();
+      if (!prefersReducedMotion()) {
+        handle.springs.s.setState(0, Math.sign(delta) * 320, now());
+        handle.kick();
+      }
       return;
     }
     setV(next);

@@ -25,3 +25,5 @@ Para cualquier dato de una línea: nombre, correo, contraseña, búsqueda. Para 
 - El check de «correcto» va en `accent-strong` y se dibuja con `draw`.
 - Valida al salir del campo o al enviar, no mientras se escribe. Al enviar con errores, lleva el foco al primero.
 - El error se anuncia a lectores de pantalla (`aria-invalid` y el mensaje enlazado con `aria-describedby`). El autorrelleno del navegador también sube la etiqueta.
+- En un formulario se porta como un campo nativo: al reiniciarlo vuelve a su valor inicial.
+- Un mensaje que ya viene en el HTML del servidor se queda como está al cargar; la fila solo se anima cuando el mensaje cambia.

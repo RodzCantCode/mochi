@@ -6,6 +6,7 @@ import {
   forwardRef,
   useRef,
   useState,
+  type CSSProperties,
   type ElementType,
   type HTMLAttributes,
   type PointerEvent,
@@ -79,6 +80,7 @@ export const MorphBox = forwardRef<HTMLElement, MorphBoxProps>(function MorphBox
     onKeyDown,
     onKeyUp,
     onBlur,
+    style,
     ...rest
   } = props as MorphBoxProps & Record<string, never>;
 
@@ -103,6 +105,10 @@ export const MorphBox = forwardRef<HTMLElement, MorphBoxProps>(function MorphBox
   const [baseTone, setBaseTone] = useState<Tone>(tone);
   const revealing = baseTone !== tone;
   const [pressed, setPressed] = useState(false);
+  // el ancho o el alto fijados van ya en el primer pintado (también en el HTML del servidor);
+  // luego los escriben los muelles. Sin esto, hasta medirse saldría con el alto de su texto (y
+  // saltaría al hidratar), o con ancho 0 si los dos están fijados
+  const [initialSize] = useState(() => ({ width, height }));
 
   const handle = useSprings(
     {
@@ -156,7 +162,9 @@ export const MorphBox = forwardRef<HTMLElement, MorphBoxProps>(function MorphBox
     else if (size && size !== fixedSize.current) freeWidth.current = size.width;
   });
 
-  const press = (on: boolean) => pressScale && setPressed(on);
+  // soltar no depende de `pressScale`: un botón que pasa a cargar con la tecla aún pulsada la
+  // pierde, y al volver se quedaría hundido
+  const press = (on: boolean) => setPressed(on && !!pressScale);
 
   return (
     <As
@@ -164,8 +172,10 @@ export const MorphBox = forwardRef<HTMLElement, MorphBoxProps>(function MorphBox
       className={cx("mochi-morph", className)}
       data-tone={baseTone}
       data-measured={measured || undefined}
+      style={{ ...initialSize, ...(style as CSSProperties | undefined) }}
       onPointerDown={(e: PointerEvent<HTMLElement>) => {
-        if (e.button === 0) press(true);
+        // un botón desactivado también recibe el puntero, pero no se hunde
+        if (e.button === 0 && !e.currentTarget.matches(":disabled")) press(true);
         onPointerDown?.(e);
       }}
       onPointerUp={(e: PointerEvent<HTMLElement>) => {

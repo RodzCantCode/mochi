@@ -24,7 +24,8 @@ Para cualquier acción. Cuando la acción tarda (guardar, enviar, pagar), dale `
 - Si cambias su `variant` (p. ej. de `surface` a `solid` al activar un filtro), el tono nuevo crece desde el centro y el texto se funde a su color nuevo con desenfoque.
 - En oscuro, dentro de una ventana, hoja o panel lateral o flotante, `solid` va invertido (claro con texto oscuro) para destacar sobre la superficie.
 - No cambies el texto del botón para decir «Saving…»: el cambio de forma ya lo dice.
-- Su alto (y el ancho del círculo de `iconOnly`) ya está en el HTML del servidor: antes de que cargue JavaScript mide lo mismo, sin saltos.
+- Su alto (y el ancho del círculo de `iconOnly`, y el de «cargando» y «hecho») ya está en el HTML del servidor: antes de que cargue JavaScript mide lo mismo, sin saltos, y se ciñe a su texto aunque vaya en una columna o una rejilla.
+- Activado con Enter, al terminar de cargar vuelve a su tamaño (no se queda hundido). Desactivado no se hunde al pulsarlo.
 
 ## LinkButton
 

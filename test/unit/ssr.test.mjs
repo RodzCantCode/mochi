@@ -158,3 +158,93 @@ test("SSR: la lista que se reordena lleva sus filas y un asa con nombre en cada 
   assert.match(html, /aria-label="Reorder Alpha"/);
   assert.match(html, /aria-label="Reorder Beta"/);
 });
+
+// --- quinta revisión ----------------------------------------------------------------------
+
+test("SSR: un botón escrito en un componente de servidor llega sin resolver y se resuelve (Next.js 16)", () => {
+  // así entrega React el hijo que viene de un componente de servidor: una referencia diferida
+  const lazy = el => {
+    const payload = Object.assign(Promise.resolve(el), { status: "fulfilled", value: el });
+    return { $$typeof: Symbol.for("react.lazy"), _payload: payload, _init: p => p.value };
+  };
+  const button = () => lazy(h(M.Button, null, "Open"));
+  assert.match(renderToString(h(M.Tooltip, { content: "Hint" }, button())), /^<button[^>]*class="mochi-morph mochi-button"/);
+  assert.match(renderToString(h(M.Popover, { label: "Filters", content: "Inside" }, button())), /aria-haspopup="dialog"/);
+  assert.match(renderToString(h(M.Menu, { items: [] }, button())), /aria-haspopup="menu"/);
+  assert.match(renderToString(h(M.ContextMenu, { items: [] }, lazy(h("div", null, "Area")))), /data-mochi-context/);
+});
+
+test("SSR: lo que tiene el tamaño fijado lo lleva ya en el HTML del servidor", () => {
+  const tag = (html, cls) => new RegExp(`<[^>]*${cls}[^>]*>`).exec(html)?.[0] ?? "";
+  // cargando es un círculo: sin el ancho, mediría 0 px hasta que llegara JavaScript
+  const loading = tag(renderToString(h(M.Button, { status: "loading" }, "Save")), "mochi-button");
+  assert.match(loading, /width:44px/);
+  assert.match(loading, /height:44px/);
+  assert.match(tag(renderToString(h(M.Select, { label: "Sort", size: "sm", options: [{ value: "a", label: "A" }] })), "mochi-select__pill"), /height:40px/);
+  assert.match(tag(renderToString(h(M.CommandPaletteTrigger, { onClick() {} })), "mochi-trigger"), /height:56px/);
+  assert.match(tag(renderToString(h(M.MorphBox, { contentKey: "x", height: 48 }, "Hello")), "mochi-morph"), /height:48px/);
+});
+
+test("SSR: con la primera pestaña desactivada, la elegida y la parada de Tab son la siguiente", () => {
+  const html = renderToString(h(M.SegmentedControl, { "aria-label": "Range", options: [{ value: "a", label: "Day", disabled: true }, { value: "b", label: "Week" }] }));
+  const week = /<button[^>]*>Week<\/button>/.exec(html)?.[0] ?? "";
+  assert.match(week, /aria-selected="true"/);
+  assert.match(week, /tabindex="0"/);
+  assert.match(/<button[^>]*>Day<\/button>/.exec(html)?.[0] ?? "", /tabindex="-1"/);
+});
+
+test("SSR: en las pestañas, solo la elegida apunta a su panel (los demás no existen)", () => {
+  const items = ["a", "b", "c"].map(v => ({ value: v, label: v.toUpperCase(), content: `Panel ${v}` }));
+  const html = renderToString(h(M.Tabs, { items }));
+  const controls = [...html.matchAll(/aria-controls="([^"]+)"/g)].map(m => m[1]);
+  assert.equal(controls.length, 1);
+  assert.match(html, new RegExp(`role="tabpanel"[^>]*id="${controls[0]}"|id="${controls[0]}"[^>]*role="tabpanel"`));
+});
+
+test("SSR: la etiqueta del selector lo nombra sin leerse además como su valor", () => {
+  const html = renderToString(h(M.Select, { label: "Size", defaultValue: "m", options: [{ value: "m", label: "Medium" }] }));
+  assert.match(html, /<span[^>]*aria-hidden="true"[^>]*class="mochi-field__label[^>]*>Size<\/span>/);
+});
+
+test("SSR: un interruptor desactivado no viaja en el formulario", () => {
+  const input = /<input[^>]*name="notify"[^>]*>/.exec(renderToString(h(M.Switch, { name: "notify", defaultChecked: true, disabled: true, "aria-label": "Notify" })))?.[0] ?? "";
+  assert.match(input, / disabled=""/);
+});
+
+test("un tiempo o una duración sin número no pintan NaN", () => {
+  assert.equal(M.formatTime(Number.NaN), "0:00");
+  assert.equal(M.formatTime(Infinity), "0:00");
+  assert.equal(M.formatTime(75), "1:15");
+  const html = renderToString(h(M.MediaPlayer, { title: "Live", duration: Number.NaN, defaultExpanded: true }));
+  assert.doesNotMatch(html, /NaN/);
+  assert.match(html, /aria-valuemax="0"/);
+});
+
+test("la gráfica sin datos, o con etiquetas repetidas, se renderiza sin avisos", () => {
+  const errors = [];
+  const original = console.error;
+  console.error = (...a) => errors.push(a.join(" "));
+  try {
+    assert.doesNotMatch(renderToString(h(M.LineChart, { data: [] })), /<tr/);
+    const rows = renderToString(h(M.LineChart, { data: [{ label: "Mon", value: 1 }, { label: "Mon", value: 2 }] })).match(/<tr/g);
+    assert.equal(rows?.length, 2);
+  } finally {
+    console.error = original;
+  }
+  assert.deepEqual(errors, []);
+});
+
+test("nearestIndex va en un módulo sin «use client»: se puede llamar desde un componente de servidor", async () => {
+  const { readFileSync } = await import("node:fs");
+  // la directiva, si la hubiera, sería la primera sentencia del módulo
+  assert.doesNotMatch(readFileSync(new URL("../../dist/components/chartMath.js", import.meta.url), "utf8"), /^\s*["']use client["']/m);
+  assert.equal(M.nearestIndex(0.5, 5), 2);
+  assert.equal(M.nearestIndex(2, 5), 4);
+});
+
+test("cada icono se crea con una llamada marcada como pura (los que no se usan se pueden quitar)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const lines = readFileSync(new URL("../../dist/icons/index.js", import.meta.url), "utf8").split("\n").filter(l => /^export const \w+Icon = /.test(l));
+  assert.ok(lines.length >= 26);
+  for (const l of lines) assert.match(l, /= \/\* @__PURE__ \*\/ make\(/);
+});

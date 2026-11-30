@@ -1,10 +1,11 @@
 "use client";
 // Interruptor: cada borde de la bolita va en su propio muelle. El que va delante es rápido y
 // el de detrás lento, así que la bolita se estira al cambiar y recupera su forma al llegar.
-import { forwardRef, useRef, useState, type ButtonHTMLAttributes } from "react";
+import { forwardRef, useEffect, useRef, useState, type ButtonHTMLAttributes } from "react";
 import { useSprings } from "../motion/useSprings.js";
 import { springs } from "../tokens.js";
 import { useControllable } from "../internal/useControllable.js";
+import { mergeRefs } from "../internal/refs.js";
 import { cx } from "../internal/cx.js";
 
 export interface SwitchProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onChange" | "value" | "defaultValue"> {
@@ -41,6 +42,18 @@ export const Switch = forwardRef<HTMLButtonElement, SwitchProps>(function Switch
   }));
   const knob = useRef<HTMLSpanElement>(null);
   const track = useRef<HTMLSpanElement>(null);
+  // como una casilla nativa: al reiniciar su formulario vuelve a como empezó
+  const button = useRef<HTMLButtonElement>(null);
+  const startOn = useRef(on);
+  const setOnRef = useRef(setOn);
+  setOnRef.current = setOn;
+  useEffect(() => {
+    const form = button.current?.form;
+    if (!form) return;
+    const onReset = () => setOnRef.current(startOn.current);
+    form.addEventListener("reset", onReset);
+    return () => form.removeEventListener("reset", onReset);
+  }, []);
   useSprings(
     { l: left, r: right, p: on ? 1 : 0 },
     (key, from, to) => {
@@ -64,7 +77,7 @@ export const Switch = forwardRef<HTMLButtonElement, SwitchProps>(function Switch
   return (
     <>
       <button
-        ref={ref}
+        ref={mergeRefs(ref, button)}
         type="button"
         role="switch"
         aria-checked={on}
@@ -78,7 +91,8 @@ export const Switch = forwardRef<HTMLButtonElement, SwitchProps>(function Switch
           if (!e.defaultPrevented) setOn(!on);
         }}
         onPointerDown={e => {
-          if (e.button === 0) setPressed(true);
+          // desactivado también recibe el puntero, pero la bolita no se estira
+          if (e.button === 0 && !e.currentTarget.matches(":disabled")) setPressed(true);
           onPointerDown?.(e);
         }}
         onPointerUp={e => {
@@ -94,7 +108,7 @@ export const Switch = forwardRef<HTMLButtonElement, SwitchProps>(function Switch
         <span ref={track} className="mochi-switch__track" aria-hidden="true" style={initial.track} />
         <span ref={knob} className="mochi-switch__knob" aria-hidden="true" style={initial.knob} />
       </button>
-      {name ? <input type="checkbox" hidden readOnly name={name} value={value} checked={on} /> : null}
+      {name ? <input type="checkbox" hidden readOnly name={name} value={value} checked={on} disabled={disabled} /> : null}
     </>
   );
 });

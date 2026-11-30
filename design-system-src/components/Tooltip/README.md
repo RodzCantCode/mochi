@@ -9,7 +9,7 @@ Para nombrar lo que no lleva texto (una barra de iconos) o recordar un atajo. No
 ## Qué pones tú
 
 - `content`: una o dos palabras («Copy link», «Delete»).
-- El elemento como hijo: `<Tooltip content="Copy link"><Button iconOnly aria-label="Copy link"><CopyIcon /></Button></Tooltip>`. Recibe los manejadores de ratón y foco y `aria-describedby` mientras se ve.
+- El elemento como hijo: `<Tooltip content="Copy link"><Button iconOnly aria-label="Copy link"><CopyIcon /></Button></Tooltip>`. Recibe los manejadores de ratón y foco y `aria-describedby` mientras se ve (salvo si el texto es el mismo que su `aria-label`: un lector de pantalla lo diría dos veces).
 - `side`: `"top"` (por defecto), `"bottom"`, `"left"` o `"right"`.
 - `delay`: la espera con el ratón (500 ms por defecto).
 - `bubbleClassName`: una clase para el globo mientras es de este tooltip. El resto de atributos (`className` incluido) van al elemento.

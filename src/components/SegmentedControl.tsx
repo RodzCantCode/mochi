@@ -38,8 +38,11 @@ export function SegmentedControl({
   className,
   ...aria
 }: SegmentedControlProps) {
-  const [current, setCurrent] = useControllable(value, defaultValue ?? options[0]?.value ?? "", onValueChange);
+  // sin valor, la primera que se puede elegir
+  const [current, setCurrent] = useControllable(value, defaultValue ?? (options.find(o => !o.disabled) ?? options[0])?.value ?? "", onValueChange);
   const index = Math.max(0, options.findIndex(o => o.value === current));
+  // donde para Tab: la elegida o, si está desactivada (no se puede enfocar), la primera que no
+  const tabStop = options[index]?.disabled ? options.findIndex(o => !o.disabled) : index;
   const baseId = useId();
   const root = useRef<HTMLDivElement>(null);
   const tabs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -141,7 +144,7 @@ export function SegmentedControl({
           id={o.id ?? `${baseId}-${i}`}
           aria-selected={i === index}
           aria-controls={o.controls}
-          tabIndex={i === index ? 0 : -1}
+          tabIndex={i === tabStop ? 0 : -1}
           disabled={o.disabled}
           className="mochi-seg__tab"
           onClick={() => select(i)}

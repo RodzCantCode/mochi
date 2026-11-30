@@ -20,6 +20,7 @@ import {
   focusedTrigger,
   ghostOf,
   hideOrigin,
+  isGone,
   nearRect,
   paintGrow,
   readOrigin,
@@ -28,6 +29,7 @@ import {
   useEscapeLayer,
   useOriginOnClose,
   useInertWhileClosing,
+  useLostOpener,
   useScrollLock,
   useViewport,
   useVisualViewport,
@@ -72,7 +74,7 @@ export function Dialog(props: DialogProps) {
   return createPortal(<Panel {...props} onGone={() => setMounted(false)} />, document.body);
 }
 
-type Values = { x: number; y: number; w: number; h: number; r: number; p: number; o: number; g: number; s: number };
+type Values = { x: number; y: number; w: number; h: number; r: number; p: number; o: number; g: number; s: number; f: number };
 
 function Panel({
   open,
@@ -117,8 +119,13 @@ function Panel({
     }
     wasOpen.current = open;
   }, [open]);
+  const shape = useRef<HTMLDivElement>(null);
+  // si al cerrar el botón ya no está (lo quitaron, lo ocultaron o está saliendo), no hay a dónde
+  // volver: se cierra como una ventana sin botón, desvaneciéndose en su sitio
+  const { lost, watch } = useLostOpener(open, origin?.el ?? restore.current, shape);
   const grows = !sheet && origin !== null;
-  const originNow = !open && grows ? readOrigin(origin.el) ?? origin : origin;
+  const growing = grows && !lost;
+  const originNow = !open && growing ? readOrigin(origin.el) ?? origin : origin;
 
   // tamaño final: el contenido medido al ancho definitivo
   const [contentEl, setContentEl] = useState<HTMLDivElement | null>(null);
@@ -133,7 +140,7 @@ function Panel({
   // si se cierra con el teclado abierto, baja hasta salir aunque el teclado se vaya después
   const from: Rect = sheet
     ? { ...to, y: Math.max(viewTop + viewH, vp.h) + EDGE }
-    : grows
+    : growing
       ? originNow!.rect
       : { x: to.x + to.w * 0.02, y: to.y + 10, w: to.w * 0.96, h: to.h * 0.96, r: RADIUS };
 
@@ -149,7 +156,6 @@ function Panel({
   const at = open && armed ? { ...to, y: to.y + (dragging.current ? dragOff.current : 0) } : from;
 
   const root = useRef<HTMLDivElement>(null);
-  const shape = useRef<HTMLDivElement>(null);
   const shadow = useRef<HTMLDivElement>(null);
   const reveal = useRef<HTMLSpanElement>(null);
   const ghostBox = useRef<HTMLDivElement>(null);
@@ -171,9 +177,12 @@ function Panel({
       o: open && armed ? 1 : 0,
       g: open && armed ? 0 : 1,
       s: open && armed ? 1 : 0,
+      // la forma entera, cuando se desvanece porque su botón ya no está
+      f: lost ? 0 : 1,
     },
     (key, f, t) => {
       const opening = t > f;
+      if (key === "f") return springs.fadeOut;
       if (key === "o") return opening ? { config: springs.fadeIn, delay: grows ? 0.12 : SWAP.enterDelay } : springs.fadeOut;
       if (key === "g") return opening ? { config: springs.fadeIn, delay: 0.16 } : springs.fadeOut;
       if (key === "s") return springs.color;
@@ -187,25 +196,29 @@ function Panel({
     const el = shape.current;
     if (!el || !measured) return;
     const T = toRef.current;
-    if (!open) reached.current = false;
-    else if (nearRect(v, T)) reached.current = true;
+    if (!open) {
+      reached.current = false;
+      watch();
+    } else if (nearRect(v, T)) reached.current = true;
     // el contenido: mientras crece desde el botón se queda en su sitio final y la forma lo va
     // descubriendo; en el resto (la hoja, y la ventana ya abierta que se recoloca porque sale el
     // teclado o cambia lo de dentro) va pegado a la forma, arriba y centrado, y no salta
-    const anchor = grows && !reached.current ? T : { ...T, x: v.x + (v.w - T.w) / 2, y: v.y };
+    const anchor = growing && !reached.current ? T : { ...T, x: v.x + (v.w - T.w) / 2, y: v.y };
     // cuánto ha crecido (0 = botón, 1 = ventana): la sombra grande aparece con él
-    const q = grows ? clamp01((v.w - from.w) / Math.max(1, T.w - from.w)) : 1;
+    const q = growing ? clamp01((v.w - from.w) / Math.max(1, T.w - from.w)) : 1;
     // al cerrar vuelve al botón tal como está ahora (su tono puede haber cambiado)
     const o = open ? origin : originNow;
-    const tint = grows && o?.background && o.background !== surfaceColor.current ? o.background : null;
+    const tint = growing && o?.background && o.background !== surfaceColor.current ? o.background : null;
+    // sin botón del que crecer, la forma entera aparece y se va con un fundido
+    const fade = clamp01(lost ? v.f : v.o);
     paintGrow({ shape: el, shadow: shadow.current, reveal: reveal.current, ghost: ghostBox.current, content: contentEl }, v, {
       to: anchor,
       tint,
-      shadow: sheet ? 1 : grows ? q : clamp01(v.o),
+      shadow: sheet ? 1 : growing ? q : fade,
       fadeContent: !sheet,
-      ghost: grows && o ? o.rect : null,
+      ghost: growing && o ? o.rect : null,
       blur: SWAP.blur,
-      opacity: !sheet && !grows ? clamp01(v.o) : 1,
+      opacity: !sheet && !growing ? fade : 1,
     });
     // el fondo: en la hoja sigue a la posición (también al arrastrar)
     const sc = scrim.current;
@@ -214,17 +227,17 @@ function Panel({
       sc.style.opacity = s.toFixed(4);
     }
     if (!open) {
-      const done = sheet ? v.y >= from.y - 0.5 : grows ? nearRect(v, from) && v.o < 0.002 : v.o < 0.002;
+      const done = sheet ? v.y >= from.y - 0.5 : growing ? nearRect(v, from) && v.o < 0.002 : fade < 0.002;
       if (done) onGone();
     }
   }
 
   // el botón de origen desaparece mientras la ventana es él
   useIsoLayoutEffect(() => {
-    if (!grows || !origin) return;
+    if (!growing || !origin) return;
     hideOrigin(origin.el);
     return () => showOrigin(origin.el);
-  }, [grows, origin?.el]);
+  }, [growing, origin?.el]);
 
   // copia del contenido del botón, que se desvanece dentro de la forma
   useIsoLayoutEffect(() => {
@@ -235,7 +248,7 @@ function Panel({
     return () => gb.replaceChildren();
   }, [grows, origin?.el]);
 
-  useOriginOnClose(open, grows ? origin : null, ghostBox);
+  useOriginOnClose(open, growing ? origin : null, ghostBox);
 
   useIsoLayoutEffect(() => {
     if (shape.current && surfaceColor.current === null) surfaceColor.current = classBackground(shape.current);
@@ -256,10 +269,13 @@ function Panel({
         (c?.querySelector(".mochi-dialog__body") ? focusables(c.querySelector(".mochi-dialog__body") as HTMLElement)[0] : undefined) ??
         (c ? focusables(c)[0] : undefined) ??
         shape.current;
+      // si se reabre mientras se cerraba, aún es inerte: así no se podría enfocar nada dentro
+      if (shape.current) (shape.current as HTMLElement & { inert?: boolean }).inert = false;
       target?.focus({ preventScroll: true });
     } else {
+      // si ya no está, useLostOpener deja el foco en el control que le seguía
       const el = (origin?.el ?? restore.current) as HTMLElement | null;
-      if (el && typeof el.focus === "function" && document.contains(el)) el.focus({ preventScroll: true });
+      if (el && typeof el.focus === "function" && !isGone(el)) el.focus({ preventScroll: true });
     }
   }, [open, armed]);
   useInertWhileClosing(open, shape);
@@ -311,7 +327,8 @@ function Panel({
   const downOnScrim = useRef(false);
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const el = shape.current;
-    if (!el || e.defaultPrevented || !el.contains(e.target as Node)) return;
+    // el Tab puede venir de una capa hija (un menú) que ya devolvió el foco a su botón de aquí
+    if (!el || e.defaultPrevented || !(el.contains(e.target as Node) || el.contains(document.activeElement))) return;
     trapTab(e, el);
   };
 

@@ -18,3 +18,4 @@ Para ajustes que se aplican al momento (notificaciones, modo compacto). Si el ca
 - Apagado: pista `solid`; encendido: pista `accent-strong` (el matcha profundo, que se ve sobre el lienzo claro). La bolita es `thumb` con `shadow-thumb`.
 - Cada borde de la bolita va en su muelle: el que va delante en `lead`, el de detrás en `trail`. Al pulsar se alarga un 22 % hacia donde va a ir.
 - Se maneja con espacio o Enter; anuncia `role="switch"` y su estado.
+- En un formulario se porta como una casilla nativa: desactivado no viaja y, al reiniciar el formulario, vuelve a como empezó.

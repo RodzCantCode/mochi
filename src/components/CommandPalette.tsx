@@ -18,7 +18,7 @@ import { cx } from "../internal/cx.js";
 import { matchCommand } from "./commandFilter.js";
 import { CommandIcon, EnterIcon, SearchIcon } from "../icons/index.js";
 import { MorphBox } from "./MorphBox.js";
-import { useScrollLock, useVisualViewport } from "../internal/overlay.js";
+import { focusNear, isGone, rememberPlace, useScrollLock, useVisualViewport } from "../internal/overlay.js";
 
 // ---------------------------------------------------------------------------------------
 // Teclas
@@ -178,6 +178,7 @@ function Palette(props: {
   const highlight = useRef<HTMLSpanElement>(null);
   const [hiLayer, setHiLayer] = useState<HTMLDivElement | null>(null);
   const restore = useRef<Element | null>(null);
+  const downOnScrim = useRef(false);
 
   const filtered = commands.filter(c => matchCommand(query, c));
   const n = filtered.length;
@@ -250,15 +251,22 @@ function Palette(props: {
   // al abrir: foco en la búsqueda; al cerrar: vuelve a donde estaba
   useIsoLayoutEffect(() => {
     if (open) {
-      restore.current = document.activeElement;
+      // en desarrollo este efecto se ejecuta dos veces: la segunda no apunta el propio buscador
+      if (!panel.current?.contains(document.activeElement)) restore.current = document.activeElement;
+      rememberPlace(restore.current);
       setQuery("");
       setActive(0);
       input.current?.focus({ preventScroll: true });
-    } else {
-      const el = restore.current as HTMLElement | null;
-      if (el && typeof el.focus === "function" && document.contains(el)) el.focus();
-    }
+    } else giveBackFocus();
   }, [open]);
+  // el foco vuelve a donde estaba; si eso ya no está, al control que le seguía en la página
+  const giveBackFocus = () => {
+    const el = restore.current as HTMLElement | null;
+    if (isGone(el)) focusNear(el, panel.current);
+    else if (el !== document.activeElement && typeof el!.focus === "function") el!.focus();
+  };
+  // los comandos de ahora: una fila guarda el de cuando apareció, que puede haber cambiado
+  const live = (cmd: Command) => commands.find(c => c.id === cmd.id) ?? cmd;
 
   // el resaltado no se sale de la zona visible al moverse con el teclado
   useEffect(() => {
@@ -271,6 +279,9 @@ function Palette(props: {
 
   const run = (cmd: Command | undefined) => {
     if (!cmd) return;
+    // el foco vuelve antes de ejecutar: si la orden abre una ventana, sale de (y vuelve a) donde
+    // estaba el foco, no del buscador, que ya no existirá cuando se cierre
+    giveBackFocus();
     onClose();
     cmd.onSelect();
   };
@@ -298,8 +309,27 @@ function Palette(props: {
       data-state={open ? "open" : "closed"}
       style={vv ? { top: vv.top, height: vv.height, bottom: "auto" } : undefined}
     >
-      <div ref={scrim} className="mochi-cmdk-scrim" onPointerDown={onClose} style={{ opacity: 0 }} />
-      <div ref={panel} role="dialog" aria-modal="true" aria-label={label} className="mochi-cmdk" style={{ opacity: 0, height: panelH }}>
+      <div
+        ref={scrim}
+        className="mochi-cmdk-scrim"
+        // cierra con el clic de un toque que empezó en el fondo: el toque no atraviesa a la página
+        onPointerDown={() => (downOnScrim.current = true)}
+        onClick={() => {
+          if (downOnScrim.current) onClose();
+          downOnScrim.current = false;
+        }}
+        style={{ opacity: 0 }}
+      />
+      <div
+        ref={panel}
+        role="dialog"
+        aria-modal="true"
+        aria-label={label}
+        className="mochi-cmdk"
+        style={{ opacity: 0, height: panelH }}
+        // pulsar el panel fuera del campo no le quita el foco: las teclas siguen funcionando
+        onMouseDown={e => e.target !== input.current && e.preventDefault()}
+      >
         <div className="mochi-cmdk__input">
           <SearchIcon size={19} />
           <input
@@ -330,7 +360,7 @@ function Palette(props: {
             {rows.map(r => (
               <Row
                 key={r.cmd.id}
-                cmd={r.cmd}
+                cmd={live(r.cmd)}
                 id={`${listId}-${r.cmd.id}`}
                 index={indexOf.get(r.cmd.id) ?? 0}
                 leaving={r.leaving}
@@ -341,15 +371,23 @@ function Palette(props: {
                   const i = indexOf.get(r.cmd.id);
                   if (i !== undefined && i !== act) setActive(i);
                 }}
-                onRun={() => run(r.cmd)}
+                onRun={() => run(live(r.cmd))}
                 onGone={() => setRows(prev => prev.filter(x => !(x.cmd.id === r.cmd.id && x.leaving)))}
               />
             ))}
             {/* copia en blanco de las filas, recortada a la forma del resaltado */}
             <div ref={setHiLayer} className="mochi-cmdk__hi" aria-hidden="true" />
-            {n === 0 ? <div className="mochi-cmdk__empty">{emptyLabel}</div> : null}
+            {n === 0 ? (
+              <div className="mochi-cmdk__empty" aria-hidden="true">
+                {emptyLabel}
+              </div>
+            ) : null}
           </div>
         </div>
+        {/* «sin resultados» se anuncia (dentro de la lista no es una opción y no se leería) */}
+        <span className="mochi-sr" role="status">
+          {n === 0 ? emptyLabel : ""}
+        </span>
       </div>
     </div>
   );

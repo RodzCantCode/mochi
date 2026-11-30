@@ -48,7 +48,7 @@ export function useSprings<K extends string>(
     const springs = {} as { [P in K]: Spring };
     for (const k of keys) {
       const start = options.from?.[k] ?? targets[k];
-      springs[k] = new Spring(start, cfg0 ?? { response: 0.42, damping: 0.86 });
+      springs[k] = new Spring(Number.isFinite(start) ? start : 0, cfg0 ?? { response: 0.42, damping: 0.86 });
     }
     ref.current = { springs, raf: 0, onFrame, mounted: false };
   }
@@ -92,13 +92,16 @@ export function useSprings<K extends string>(
     for (const k of keys) {
       const sp = st.springs[k];
       const to = targets[k];
+      // un destino que no es un número (p. ej. 0/0) no mueve nada: un muelle que lo recibiera se
+      // quedaría en NaN para siempre, sin asentarse y pidiendo fotogramas sin fin
+      if (!Number.isFinite(to)) continue;
       if (sp.target === to && st.mounted) continue;
       changed = true;
-      if (reduce) {
+      const from = sp.value(t);
+      if (reduce || !Number.isFinite(from)) {
         sp.jump(to, t);
         continue;
       }
-      const from = sp.value(t);
       const plan = typeof config === "function" ? config(k, from, to) : config;
       const p: SpringPlan = "config" in plan ? plan : { config: plan };
       if (from === to && sp.isSettled(t)) sp.jump(to, t);

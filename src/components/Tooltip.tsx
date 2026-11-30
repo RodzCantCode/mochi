@@ -9,7 +9,6 @@
 // muelles); cada Tooltip pinta su texto dentro con un portal. Así ni un <Suspense> ni desmontar
 // el primer Tooltip de la página pueden dejar a los demás sin globo.
 import {
-  Children,
   cloneElement,
   forwardRef,
   isValidElement,
@@ -29,7 +28,7 @@ import { now } from "../motion/useSprings.js";
 import { prefersReducedMotion } from "../motion/reducedMotion.js";
 import { springs, swap as SWAP } from "../tokens.js";
 import { mergeRefs } from "../internal/refs.js";
-import { mergeProps, refOf } from "../internal/slot.js";
+import { mergeProps, onlyChild, refOf } from "../internal/slot.js";
 import { cx } from "../internal/cx.js";
 import { useEscapeLayer } from "../internal/overlay.js";
 import { useIsoLayoutEffect } from "../internal/useIsoLayoutEffect.js";
@@ -317,7 +316,7 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps>(function Tooltip(
   }, [open]);
   useEscapeLayer(open, () => hide());
 
-  const child = Children.only(children);
+  const child = onlyChild(children);
   if (!isValidElement(child)) return null;
   const props = mergeProps(child.props as Record<string, unknown>, outer as Record<string, unknown>) as Record<string, unknown> & {
     onPointerEnter?: (e: PointerEvent<HTMLElement>) => void;
@@ -332,7 +331,9 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps>(function Tooltip(
     ref: mergeRefs(refOf(child), ref, (el: unknown) => {
       trigger.current = el as HTMLElement | null;
     }),
-    "aria-describedby": cx(props["aria-describedby"], open && id) || undefined,
+    // si el texto es el mismo que el nombre del elemento, no se añade como descripción: un
+    // lector de pantalla lo diría dos veces
+    "aria-describedby": cx(props["aria-describedby"], open && content !== props["aria-label"] && id) || undefined,
     onPointerEnter: (e: PointerEvent<HTMLElement>) => {
       props.onPointerEnter?.(e);
       if (e.pointerType !== "touch") show(false);

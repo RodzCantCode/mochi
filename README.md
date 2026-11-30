@@ -38,7 +38,7 @@ Todos se manejan con teclado y lector de pantalla, y respetan «reducir movimien
 Se instala desde GitHub, fijando una versión (una etiqueta del repositorio). Así el proyecto no cambia aunque Mochi siga avanzando, y se pasa a otra versión cuando se decide:
 
 ```bash
-npm install github:RodzCantCode/mochi#v0.3.1
+npm install github:RodzCantCode/mochi#v0.3.2
 ```
 
 Al instalarse, npm lo compila solo. Probado el 2026-10-01 en un proyecto vacío con React 18.3: se instalan la 0.2.0, la 0.3.0 y la 0.3.1 y los componentes se renderizan en el servidor. En un despliegue real también funciona: la web de Horizon Sport (https://www.horizonsport.co) usa `github:RodzCantCode/mochi#v0.3.0` y Vercel la instala y compila desde GitHub en cada despliegue desde el 2026-10-01.
@@ -49,7 +49,7 @@ Para probar cambios de Mochi en un proyecto antes de sacar versión, se instala 
 npm install ../mochi --install-links
 ```
 
-`--install-links` copia el paquete ya compilado en vez de enlazar la carpeta. Sin él, el proyecto cargaría el React de Mochi además del suyo y los componentes fallarían. Para recoger cambios de Mochi, vuelve a ejecutar el mismo comando. Esto es solo para probar en local: un proyecto que se despliega (Vercel u otro servidor) instala una versión de GitHub.
+`--install-links` copia el paquete ya compilado en vez de enlazar la carpeta. Sin él, el proyecto cargaría el React de Mochi además del suyo y los componentes fallarían. Ojo: cualquier `npm install` posterior sin esa opción (por ejemplo, al añadir otro paquete) vuelve a convertir la copia en un enlace; para que no pase, pon `install-links=true` en un archivo `.npmrc` del proyecto. Para recoger cambios de Mochi, vuelve a ejecutar el mismo comando. Esto es solo para probar en local: un proyecto que se despliega (Vercel u otro servidor) instala una versión de GitHub.
 
 Importa los estilos **una vez** y pon la fuente Geist.
 
@@ -73,7 +73,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 }
 ```
 
-Los componentes ya llevan `"use client"`: se usan directamente desde componentes de servidor.
+Los componentes ya llevan `"use client"`: se usan directamente desde componentes de servidor, con tres salvedades:
+
+- **Los que reciben funciones** (`onOpenChange`, `onSelect`, `onReorder`…: `Dialog`, `Drawer`, `Menu`, `ContextMenu`, `CommandPalette`, `ReorderList`) van dentro de un archivo tuyo con `"use client"`: un componente de servidor no puede pasar funciones a uno de cliente.
+- **`LinkButton as={Link}`**: en Next.js 16, el `Link` importado en un componente de servidor es una función y la compilación falla. Úsalo desde un archivo con `"use client"`, o reexporta `Link` desde uno (`"use client"; import Link from "next/link"; export default Link;`) e importa ese.
+- **Con webpack** (Next.js 14, o 16 con `--webpack`), importar un componente desde un componente de servidor envía la librería entera al navegador (41,6 kB comprimido en vez de 4,9). Se evita con `experimental: { optimizePackageImports: ["mochi-ui"] }` en `next.config`. Con Turbopack no hace falta.
 
 ### Astro
 
@@ -105,6 +109,11 @@ import { LinkButton, Switch } from "mochi-ui";
 <LinkButton href="/plans">See plans</LinkButton>
 <Switch client:load aria-label="Notifications" />
 ```
+
+Dos cosas que conviene saber en Astro:
+
+- **Qué se puede escribir directamente en un `.astro`**: lo que no envuelve a otro elemento ni se compone de varias piezas. `Menu`, `ContextMenu`, `Popover` y `Tooltip` (que ponen sus manejadores al botón que envuelven), `Accordion` con sus `AccordionItem`, y los que reciben funciones o contenido de React, van dentro de un componente `.tsx` tuyo, usado como isla. Escritos directamente no dan error al cargar, pero no responden (y `Accordion` rompe la compilación).
+- **Sin isla**, `ChartCard` enseña «0» y la gráfica vacía, y el progreso sin valor (`Progress` y `ProgressRing` indeterminados) no se ve: los pinta JavaScript, así que necesitan isla.
 
 Para animar con tu propio JavaScript o CSS lo que no sea de Mochi, usa sus curvas y duraciones (`--mochi-ease-*`, `--mochi-duration-*`, ver «Valores del sistema»): así se mueve igual que los componentes.
 

@@ -21,4 +21,6 @@ Para agrupar acciones sobre algo concreto (un proyecto, una fila, una foto) que 
 - Al abrir, la forma del botón crece con `morph` hasta la lista y el contenido entra con desenfoque; desde un clic derecho, crece desde el punto.
 - Se coloca solo: si no cabe debajo, se abre encima; nunca se sale de la ventana. Desde un punto cerca del borde derecho se abre hacia la izquierda.
 - ↑↓, Inicio y Fin mueven la opción activa, y escribir salta a la que empieza así. Enter la elige; Esc o Tab cierran. El foco vuelve al botón antes de ejecutar la opción: si esa opción abre un diálogo, el diálogo sale del mismo botón.
+- Un clic fuera lo cierra y el foco vuelve al botón. Si al cerrar el botón ya no está (p. ej. la opción elegida borró su fila), la lista se desvanece donde está y el foco pasa al control que le seguía en la página.
+- `ContextMenu` responde solo a su zona, no a lo que se abra desde ella (una ventana, otro menú).
 - En táctil, la pulsación larga dura 480 ms y se cancela si el dedo se mueve más de 8 px. Con teclado se abre con Mayús+F10.

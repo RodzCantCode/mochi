@@ -1,7 +1,25 @@
 // Componentes que no pintan nada propio y pasan sus atributos a su hijo (Menu, Tooltip). Si uno
 // envuelve a otro, los atributos del de fuera tienen que llegar al botón de dentro.
-import { version, type ReactElement, type Ref } from "react";
+import * as React from "react";
+import { Children, version, type ReactElement, type ReactNode, type Ref } from "react";
 import { cx } from "./cx.js";
+
+const LAZY = Symbol.for("react.lazy");
+// `use` existe desde React 19. El nombre va troceado para que un empaquetador, con React 18, no
+// avise de que esa exportación no existe
+const use = (React as unknown as Record<string, unknown>)[" use ".trim()] as (<T>(p: PromiseLike<T>) => T) | undefined;
+
+/**
+ * El único hijo (el botón al que se le ponen los atributos). Escrito en un componente de
+ * servidor, React puede entregarlo todavía sin resolver, como referencia diferida: se resuelve
+ * antes de mirarlo (si no, `Children.only` falla y la página no carga; pasa en Next.js 16).
+ */
+export function onlyChild(children: ReactNode): ReactNode {
+  let c = children as unknown;
+  const lazy = c as { $$typeof?: symbol; _payload?: PromiseLike<unknown> } | null;
+  if (lazy && typeof lazy === "object" && lazy.$$typeof === LAZY && typeof lazy._payload?.then === "function" && use) c = use(lazy._payload);
+  return Children.only(c as ReactNode);
+}
 
 /**
  * Une los atributos del hijo con los que llegan de fuera. Los manejadores (`on…`) se llaman los

@@ -17,6 +17,7 @@ const GROUPS: Array<{ title: string; names: ColorName[] }> = [
 export function ColorsPage() {
   return (
     <div className="colors">
+      <h1 className="mochi-sr">Colores</h1>
       {(["light", "dark"] as const).map(theme => (
         <section key={theme} className="colors__theme" data-theme={theme}>
           <h2>{theme === "light" ? "Claro" : "Oscuro"}</h2>

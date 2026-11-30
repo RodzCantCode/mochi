@@ -218,7 +218,7 @@ export function ReorderList<T>({ items, getKey, getLabel, onReorder, renderItem,
     p.lastT = t;
     applyPointer();
   };
-  const onHandlePointerUp = (e: PointerEvent<HTMLButtonElement>, commit: boolean) => {
+  const onHandlePointerUp = (e: { pointerId: number }, commit: boolean) => {
     const p = pointer.current, d = dragRef.current;
     if (!p || p.id !== e.pointerId) return;
     cancelAnimationFrame(p.raf);
@@ -277,8 +277,18 @@ export function ReorderList<T>({ items, getKey, getLabel, onReorder, renderItem,
       pointer.current = null;
       finish(d, false);
     };
+    // si el asa pierde la captura del puntero (p. ej. `renderItem` la pinta en otro sitio al
+    // levantar la fila), soltar ya no le llega: se recoge aquí para no dejar la fila levantada
+    const onUp = (e: globalThis.PointerEvent) => onHandlePointerUp(e, true);
+    const onCancel = (e: globalThis.PointerEvent) => onHandlePointerUp(e, false);
     window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onCancel);
+    return () => {
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onCancel);
+    };
   }, [drag?.key, drag?.keyboard]);
 
   // la fila que se mueve con el teclado va a su hueco con un muelle (o salta, con «reducir movimiento»)

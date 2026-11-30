@@ -4,7 +4,7 @@
 // con desenfoque. El foco se queda en el campo y el teclado funciona como en un <select>. En
 // pantallas táctiles se abre el selector nativo del sistema, que es mejor que cualquier
 // imitación; el <select> nativo también es el que viaja en los formularios (`name`).
-import { useId, useRef, useState, type ChangeEvent, type KeyboardEvent, type MouseEvent } from "react";
+import { useEffect, useId, useRef, useState, type ChangeEvent, type KeyboardEvent, type MouseEvent } from "react";
 import { useControllable } from "../internal/useControllable.js";
 import { cx } from "../internal/cx.js";
 import { ListPopup, enabledOf, useListKeys, type PopupEntry } from "../internal/listPopup.js";
@@ -64,6 +64,18 @@ export function Select({
   const trigger = useRef<HTMLElement | null>(null);
   // en táctil manda el selector nativo, que va encima del campo
   const native = useMediaQuery("(pointer: coarse)");
+  // como un <select> nativo: al reiniciar su formulario vuelve a como empezó
+  const nativeEl = useRef<HTMLSelectElement>(null);
+  const startValue = useRef(current);
+  const setCurrentRef = useRef(setCurrent);
+  setCurrentRef.current = setCurrent;
+  useEffect(() => {
+    const form = nativeEl.current?.form;
+    if (!form) return;
+    const onReset = () => setCurrentRef.current(startValue.current);
+    form.addEventListener("reset", onReset);
+    return () => form.removeEventListener("reset", onReset);
+  }, []);
 
   const selectedIndex = options.findIndex(o => o.value === current);
   const selected = options[selectedIndex];
@@ -165,7 +177,8 @@ export function Select({
     <span className={cx("mochi-select", className)} data-size={size} data-native={native || undefined} data-disabled={disabled || undefined}>
       {size === "md" ? (
         <button {...triggerProps} type="button" className="mochi-field__box mochi-select__trigger" data-empty={!selected || undefined}>
-          <span id={labelId} className="mochi-field__label mochi-select__label" data-floated={text !== "" || undefined}>
+          {/* nombra al campo por aria-labelledby; oculta dentro para que no se lea además como valor */}
+          <span id={labelId} aria-hidden="true" className="mochi-field__label mochi-select__label" data-floated={text !== "" || undefined}>
             {label}
           </span>
           <span className="mochi-select__value">
@@ -197,6 +210,7 @@ export function Select({
         </>
       )}
       <select
+        ref={nativeEl}
         className="mochi-select__native"
         name={name}
         value={current}

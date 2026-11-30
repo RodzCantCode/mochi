@@ -6,7 +6,6 @@
 // salir de él (y entonces se cierra); Esc y el toque fuera también lo cierran. En pantallas
 // estrechas es una hoja que sube desde abajo, la del diálogo.
 import {
-  Children,
   cloneElement,
   forwardRef,
   isValidElement,
@@ -23,7 +22,7 @@ import {
 import { createPortal } from "react-dom";
 import { useSprings } from "../motion/useSprings.js";
 import { springs, swap as SWAP } from "../tokens.js";
-import { mergeProps, refOf } from "../internal/slot.js";
+import { mergeProps, onlyChild, refOf } from "../internal/slot.js";
 import { mergeRefs } from "../internal/refs.js";
 import { useControllable } from "../internal/useControllable.js";
 import { useIsoLayoutEffect } from "../internal/useIsoLayoutEffect.js";
@@ -34,6 +33,7 @@ import {
   focusables,
   ghostOf,
   hideOrigin,
+  keepTabInside,
   nearRect,
   paintGrow,
   readOrigin,
@@ -41,6 +41,7 @@ import {
   useEscapeLayer,
   useOriginOnClose,
   useInertWhileClosing,
+  useLostOpener,
   useScrollLock,
   useViewport,
   type Origin,
@@ -79,7 +80,10 @@ export const Popover = forwardRef<HTMLElement, PopoverProps>(function Popover(
   const panelId = useId();
   const autoTriggerId = useId();
   const vp = useViewport();
-  const sheet = vp.w < SHEET_BREAKPOINT;
+  // hoja o panel se decide al abrir: si la pantalla cruza los 640 px con él abierto (girar el
+  // teléfono), cambiar de uno a otro volvería a montar el contenido y se perdería lo escrito
+  const [sheet, setSheet] = useState(vp.w < SHEET_BREAKPOINT);
+  if (!open && sheet !== vp.w < SHEET_BREAKPOINT) setSheet(vp.w < SHEET_BREAKPOINT);
   const focusTrigger = () => trigger.current?.focus({ preventScroll: true });
   const close = () => {
     focusTrigger();
@@ -87,7 +91,7 @@ export const Popover = forwardRef<HTMLElement, PopoverProps>(function Popover(
   };
   const body = typeof content === "function" ? content({ close }) : content;
 
-  const child = Children.only(children);
+  const child = onlyChild(children);
   if (!isValidElement(child)) return null;
   const props = mergeProps(child.props as Record<string, unknown>, outer as Record<string, unknown>) as Record<string, unknown> & {
     onClick?: (e: MouseEvent<HTMLElement>) => void;
@@ -150,14 +154,26 @@ function PopoverPanel(props: PanelProps) {
   return createPortal(<Panel {...props} onGone={() => setMounted(false)} />, document.body);
 }
 
-type Values = { x: number; y: number; w: number; h: number; r: number; p: number; o: number; g: number };
+type Values = { x: number; y: number; w: number; h: number; r: number; p: number; o: number; g: number; f: number };
 
 function Panel({ id, open, label, title, width, placement, trigger, onClose, onDismiss, children, onGone }: PanelProps & { onGone: () => void }) {
   const vp = useViewport();
   const titleId = useId();
+  const shape = useRef<HTMLDivElement>(null);
   // el botón del que sale, leído al abrir y de nuevo al cerrar (por si se movió)
-  const [origin] = useState<Origin | null>(() => readOrigin(trigger.current));
-  const originNow = !open && origin ? readOrigin(origin.el) ?? origin : origin;
+  const [origin, setOrigin] = useState<Origin | null>(() => readOrigin(trigger.current));
+  // si al cerrar ya no está (lo quitaron, lo ocultaron o está saliendo), el panel no vuelve a
+  // su hueco: se desvanece donde está
+  const { lost, watch } = useLostOpener(open, trigger.current, shape);
+  // si la ventana cambia de tamaño con el panel abierto, el botón se ha movido: se relee
+  const seenVp = useRef(vp);
+  useIsoLayoutEffect(() => {
+    if (seenVp.current === vp) return;
+    seenVp.current = vp;
+    const moved = origin && readOrigin(origin.el);
+    if (moved) setOrigin(moved);
+  }, [vp]);
+  const originNow = !open && origin && !lost ? readOrigin(origin.el) ?? origin : origin;
   const anchorRect = originNow ? originNow.rect : { x: vp.w / 2, y: vp.h / 2, w: 0, h: 0, r: 0 };
 
   const [contentEl, setContentEl] = useState<HTMLDivElement | null>(null);
@@ -168,7 +184,7 @@ function Panel({ id, open, label, title, width, placement, trigger, onClose, onD
   const H = Math.min(size?.height ?? 120, placed.maxH);
   const to: Rect = { x: placed.x, y: placed.y, w: W, h: H, r: RADIUS };
   // sin botón (p. ej. se desmontó), crece desde un punto en el centro de donde irá
-  const from: Rect = originNow ? originNow.rect : { x: to.x + to.w / 2 - 6, y: to.y + to.h / 2 - 6, w: 12, h: 12, r: 6 };
+  const from: Rect = lost ? to : originNow ? originNow.rect : { x: to.x + to.w / 2 - 6, y: to.y + to.h / 2 - 6, w: 12, h: 12, r: 6 };
 
   const [armed, setArmed] = useState(false);
   useIsoLayoutEffect(() => {
@@ -177,7 +193,6 @@ function Panel({ id, open, label, title, width, placement, trigger, onClose, onD
   const shown = open && armed;
   const at = shown ? to : from;
 
-  const shape = useRef<HTMLDivElement>(null);
   const shadow = useRef<HTMLDivElement>(null);
   const reveal = useRef<HTMLSpanElement>(null);
   const ghostBox = useRef<HTMLDivElement>(null);
@@ -186,9 +201,11 @@ function Panel({ id, open, label, title, width, placement, trigger, onClose, onD
   toRef.current = to;
 
   useSprings<keyof Values>(
-    { x: at.x, y: at.y, w: at.w, h: at.h, r: at.r, p: shown ? 1.06 : 0, o: shown ? 1 : 0, g: shown ? 0 : 1 },
+    // f: la forma entera, cuando se desvanece porque su botón ya no está
+    { x: at.x, y: at.y, w: at.w, h: at.h, r: at.r, p: shown ? 1.06 : 0, o: shown ? 1 : 0, g: shown ? 0 : 1, f: lost ? 0 : 1 },
     (key, f, t) => {
       const opening = t > f;
+      if (key === "f") return springs.fadeOut;
       if (key === "o") return opening ? { config: springs.fadeIn, delay: origin ? 0.08 : 0.02 } : springs.fadeOut;
       if (key === "g") return opening ? { config: springs.fadeIn, delay: 0.12 } : springs.fadeOut;
       return springs.morph;
@@ -197,19 +214,22 @@ function Panel({ id, open, label, title, width, placement, trigger, onClose, onD
       const el = shape.current;
       if (!el || !measured) return;
       const T = toRef.current;
-      const q = origin ? clamp01((v.w - from.w) / Math.max(1, T.w - from.w)) : clamp01(v.o);
+      if (!open) watch();
+      const fade = clamp01(v.f);
+      const q = lost ? fade : origin ? clamp01((v.w - from.w) / Math.max(1, T.w - from.w)) : clamp01(v.o);
       // al cerrar vuelve al botón tal como está ahora (su tono puede haber cambiado)
       const o = open ? origin : originNow;
-      const tint = o?.background && o.background !== surfaceColor.current ? o.background : null;
+      const tint = !lost && o?.background && o.background !== surfaceColor.current ? o.background : null;
       paintGrow({ shape: el, shadow: shadow.current, reveal: reveal.current, ghost: ghostBox.current, content: contentEl }, v, {
         to: T,
         tint,
         shadow: q,
         fadeContent: true,
-        ghost: o ? o.rect : null,
+        ghost: !lost && o ? o.rect : null,
         blur: SWAP.blur,
+        opacity: lost ? fade : 1,
       });
-      if (!open && nearRect(v, from) && v.o < 0.002) onGone();
+      if (!open && (lost ? fade < 0.002 : nearRect(v, from) && v.o < 0.002)) onGone();
     },
     { immediate: measured && !armed },
   );
@@ -240,6 +260,8 @@ function Panel({ id, open, label, title, width, placement, trigger, onClose, onD
       const c = contentEl;
       const active = document.activeElement;
       const already = c && active instanceof HTMLElement && c.contains(active) ? active : null;
+      // si se reabre mientras se cerraba, aún es inerte: así no se podría enfocar nada dentro
+      if (s) (s as HTMLElement & { inert?: boolean }).inert = false;
       (already ?? c?.querySelector<HTMLElement>("[data-autofocus]") ?? (c ? focusables(c)[0] : undefined) ?? s)?.focus({ preventScroll: true });
     } else if (s?.contains(document.activeElement)) trigger.current?.focus({ preventScroll: true });
   }, [open, armed]);
@@ -268,7 +290,7 @@ function Panel({ id, open, label, title, width, placement, trigger, onClose, onD
         next.focus();
         onDismiss();
       } else onClose();
-    }
+    } else keepTabInside(e, s);
   };
 
   const downOutside = useRef(false);

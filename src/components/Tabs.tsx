@@ -34,7 +34,7 @@ export interface TabsProps {
 const SLIDE = 16; // px que se desplaza el panel al cambiar
 
 export function Tabs({ items, value, defaultValue, onValueChange, size = "md", fullWidth, "aria-label": ariaLabel, className, panelClassName }: TabsProps) {
-  const [current, setCurrent] = useControllable(value, defaultValue ?? items[0]?.value ?? "", onValueChange);
+  const [current, setCurrent] = useControllable(value, defaultValue ?? (items.find(t => !t.disabled) ?? items[0])?.value ?? "", onValueChange);
   const baseId = useId();
   // ids por posición: un valor con espacios partiría aria-labelledby en dos
   const tabId = (i: number) => `${baseId}-tab-${i}`;
@@ -58,7 +58,8 @@ export function Tabs({ items, value, defaultValue, onValueChange, size = "md", f
           size={size}
           value={item?.value ?? ""}
           onValueChange={setCurrent}
-          options={items.map((t, i) => ({ value: t.value, label: t.label, disabled: t.disabled, id: tabId(i), controls: panelId(i) }))}
+          options={items.map((t, i) => ({ value: t.value, label: t.label, disabled: t.disabled, id: tabId(i), controls: i === index ? panelId(i) : undefined }))}
+          // aria-controls solo en la elegida: los paneles de las demás no están montados
         />
       </div>
       <AutoHeight className="mochi-tabs__panels">

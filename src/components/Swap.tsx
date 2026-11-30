@@ -2,7 +2,7 @@
 // Cambio de contenido con desenfoque: cuando cambia `id`, el contenido anterior sale deprisa
 // y el nuevo entra un poco después y más despacio, para que los textos no se solapen. Con
 // `slide`, además se desplazan: el nuevo llega desde un lado y el viejo se va por el otro.
-import { useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useSprings } from "../motion/useSprings.js";
 import { springs, swap as SWAP } from "../tokens.js";
 import { useIsoLayoutEffect } from "../internal/useIsoLayoutEffect.js";
@@ -125,6 +125,13 @@ function SwapLayer(props: {
     },
     { from: { v: fresh ? 0 : 1 } },
   );
+
+  // mientras sale no se puede usar (ni con Tab ni con un lector de pantalla): si no, el foco
+  // podría entrar en ella y acabar en ningún sitio al desmontarse
+  useEffect(() => {
+    const e = el.current as (HTMLElement & { inert?: boolean }) | null;
+    if (e) e.inert = leaving;
+  }, [leaving]);
 
   return (
     <span ref={el} className="mochi-swap__layer" data-leaving={leaving || undefined} aria-hidden={leaving || undefined} style={style}>

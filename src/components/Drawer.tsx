@@ -14,7 +14,19 @@ import { prefersReducedMotion } from "../motion/reducedMotion.js";
 import { springs, swap as SWAP } from "../tokens.js";
 import { useIsoLayoutEffect } from "../internal/useIsoLayoutEffect.js";
 import { cx } from "../internal/cx.js";
-import { clamp01, focusables, trapTab, useEscapeLayer, useInertWhileClosing, useScrollLock, useViewport, useVisualViewport } from "../internal/overlay.js";
+import {
+  clamp01,
+  focusNear,
+  focusables,
+  isGone,
+  rememberPlace,
+  trapTab,
+  useEscapeLayer,
+  useInertWhileClosing,
+  useScrollLock,
+  useViewport,
+  useVisualViewport,
+} from "../internal/overlay.js";
 import { CloseIcon } from "../icons/index.js";
 
 export interface DrawerProps {
@@ -146,10 +158,15 @@ function Panel({
         (body ? focusables(body)[0] : undefined) ??
         (c ? focusables(c)[0] : undefined) ??
         s;
+      rememberPlace(restore.current);
+      // si se reabre mientras se cerraba, aún es inerte: así no se podría enfocar nada dentro
+      (s as HTMLElement & { inert?: boolean }).inert = false;
       target.focus({ preventScroll: true });
     } else {
+      // si quien lo abrió ya no está, el foco pasa al control que le seguía en la página
       const el = restore.current as HTMLElement | null;
-      if (el && typeof el.focus === "function" && document.contains(el)) el.focus({ preventScroll: true });
+      if (isGone(el)) focusNear(el, s);
+      else if (typeof el!.focus === "function") el!.focus({ preventScroll: true });
     }
   }, [open]);
   useInertWhileClosing(open, shape);
@@ -162,6 +179,9 @@ function Panel({
   const drag = useRef<{ id: number; x0: number; y0: number; lastX: number; lastT: number; v: number; on: boolean } | null>(null);
   const onDown = (e: PointerEvent<HTMLDivElement>) => {
     if (!dismissible || !open || e.button !== 0) return;
+    // los eventos de una capa hija (una lista, una ventana abierta desde aquí) suben por el
+    // árbol de React aunque en la página estén fuera: arrastrar en ellas no mueve el panel
+    if (!e.currentTarget.contains(e.target as Node)) return;
     if ((e.target as Element).closest("button, a, input, textarea, select, label, [contenteditable], [role='slider']")) return;
     drag.current = { id: e.pointerId, x0: e.clientX, y0: e.clientY, lastX: e.clientX, lastT: now(), v: 0, on: false };
   };
@@ -216,7 +236,8 @@ function Panel({
   const downOnScrim = useRef(false);
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const el = shape.current;
-    if (!el || e.defaultPrevented || !el.contains(e.target as Node)) return;
+    // el Tab puede venir de una capa hija (un menú) que ya devolvió el foco a su botón de aquí
+    if (!el || e.defaultPrevented || !(el.contains(e.target as Node) || el.contains(document.activeElement))) return;
     trapTab(e, el);
   };
 

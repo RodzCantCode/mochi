@@ -42,7 +42,8 @@
 .studio-head { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; margin-bottom: 24px; }
 .studio-head__text { flex: 1; min-width: 0; }
 .studio-head h1 { margin: 0; font: var(--mochi-text-display); letter-spacing: -0.025em; overflow-wrap: anywhere; }
-.studio-head p { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 6px 0 0; color: var(--mochi-on-canvas-muted); }
+.studio-head p { margin: 6px 0 0; color: var(--mochi-on-canvas-muted); }
+.studio-head__tail { white-space: nowrap; }
 .studio-head__actions { display: flex; gap: 8px; }
 .studio-back {
   display: inline-flex;
@@ -66,11 +67,12 @@
 .studio-card,
 .studio-upload { padding: 20px; border-radius: 28px; background: var(--mochi-surface); color: var(--mochi-on-surface); box-shadow: var(--mochi-shadow-surface); }
 .studio-card h2 { margin: 0 0 14px; font: var(--mochi-text-title); letter-spacing: -0.015em; }
+/* (y su texto atenuado, el del lienzo: el de la superficie se queda corto de contraste, como en las ventanas) */
 .studio-card .mochi-field__box,
-.studio-accordion .mochi-field__box { background: var(--mochi-canvas); box-shadow: none; }
+.studio-accordion .mochi-field__box { background: var(--mochi-canvas); box-shadow: none; --mochi-on-surface-muted: var(--mochi-on-canvas-muted); }
 .studio-card .mochi-morph[data-tone="surface"],
 .studio-project .mochi-morph[data-tone="surface"],
-.studio-accordion .mochi-morph[data-tone="surface"] { background: var(--mochi-canvas); box-shadow: none; }
+.studio-accordion .mochi-morph[data-tone="surface"] { background: var(--mochi-canvas); box-shadow: none; --mochi-on-surface-muted: var(--mochi-on-canvas-muted); }
 
 .studio-form { display: flex; flex-direction: column; gap: 12px; }
 .studio-form__actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
