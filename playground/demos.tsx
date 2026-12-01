@@ -3,6 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import {
   type MenuEntry,
+  Avatar,
+  Badge,
+  TextArea,
+  ToggleGroup,
   Accordion,
   AccordionItem,
   AlertIcon,
@@ -103,6 +107,33 @@ export function LinkButtonDemo() {
       </LinkButton>
       <LinkButton href="https://github.com/RodzCantCode/mochi" target="_blank" rel="noreferrer" variant="accent" size="sm">
         GitHub
+      </LinkButton>
+    </div>
+  );
+}
+
+/**
+ * A todo el ancho, como en un móvil: dos botones que se reparten la fila bajo una tarjeta y uno al
+ * pie de un formulario, que al cargar encoge a círculo en el centro de su hueco.
+ */
+export function FullWidthDemo() {
+  const approve = useButtonStatus(() => wait(1100));
+  const save = useButtonStatus(() => wait(1300));
+  return (
+    <div className="stage col form full-demo">
+      <div className="full-demo__row">
+        <Button variant="surface" fullWidth>
+          Request changes
+        </Button>
+        <Button variant="accent" fullWidth status={approve.status} onClick={approve.run}>
+          Approve
+        </Button>
+      </div>
+      <Button fullWidth size="lg" status={save.status} onClick={save.run}>
+        Save
+      </Button>
+      <LinkButton href="#/text-field" variant="surface" fullWidth>
+        Open the form
       </LinkButton>
     </div>
   );
@@ -1243,5 +1274,252 @@ export function ReorderDemo() {
         </Button>
       </div>
     </div>
+  );
+}
+
+// ---------------------------------------------------------------------------------------
+// Campo de varias líneas, botones que se marcan, etiqueta de estado y avatar
+
+const REASONS = [
+  { value: "data", label: "Wrong data" },
+  { value: "faces", label: "Faces" },
+  { value: "colors", label: "Colours" },
+];
+
+const LONG_NOTE =
+  "The score in the top corner is from last season, so please swap it for this week's result. " +
+  "The second player from the left is cropped at the shoulder; there is more room on the right. " +
+  "The club green looks too yellow next to the badge: use the one from the kit guide. " +
+  "Everything else is ready to go once these are fixed.";
+
+/** Campos de varias líneas: vacío, que crece al escribir; largo, que se desplaza; con error y desactivado. */
+export function TextAreaDemo() {
+  const [note, setNote] = useState("");
+  return (
+    <div className="stage col form">
+      <TextArea
+        label="Note"
+        placeholder="What should change?"
+        maxLength={1000}
+        value={note}
+        onValueChange={setNote}
+        description={`Optional · ${note.length}/1000`}
+      />
+      <TextArea label="Long note" defaultValue={LONG_NOTE} maxRows={4} />
+      <TextArea label="Reason" minRows={2} error="Tell the designer what to change" />
+      <TextArea label="Archived note" minRows={2} disabled defaultValue="This design was approved on 12 May." />
+    </div>
+  );
+}
+
+/** Lo que pide la revisión de un diseño: motivos que se marcan, una nota y los dos botones. */
+export function ReviewDialogDemo() {
+  const [open, setOpen] = useState(false);
+  const [reasons, setReasons] = useState<string[]>([]);
+  const [note, setNote] = useState("");
+  const [sent, setSent] = useState(false);
+  const origin = useRef<HTMLButtonElement>(null);
+  const send = useButtonStatus(() => wait(900));
+  const missing = sent && reasons.length === 0 && note.trim() === "";
+  return (
+    <div className="stage">
+      <Button ref={origin} variant="surface" onClick={() => setOpen(true)}>
+        Request changes
+      </Button>
+      <Dialog
+        open={open}
+        onOpenChange={o => {
+          setOpen(o);
+          if (!o) setSent(false);
+        }}
+        origin={origin}
+        title="Request changes"
+        description="The designer gets your reasons and note."
+        actions={
+          <div className="full-demo__row">
+            <Button variant="surface" fullWidth onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              fullWidth
+              status={send.status}
+              onClick={() => {
+                setSent(true);
+                if (reasons.length === 0 && note.trim() === "") return;
+                send.run().then(() => {
+                  setOpen(false);
+                  setReasons([]);
+                  setNote("");
+                  setSent(false);
+                  toast("Changes requested");
+                });
+              }}
+            >
+              Send
+            </Button>
+          </div>
+        }
+      >
+        <div className="stack">
+          <ToggleGroup label="What needs changing?" options={REASONS} value={reasons} onValueChange={setReasons} error={missing ? "Choose a reason or write a note" : undefined} />
+          <TextArea label="Note" maxLength={1000} value={note} onValueChange={setNote} description="Optional" error={missing ? true : undefined} />
+        </div>
+      </Dialog>
+    </div>
+  );
+}
+
+/** Motivos de la revisión y filtros: ninguno, uno o varios. */
+export function ToggleGroupDemo() {
+  const [reasons, setReasons] = useState<string[]>(["faces"]);
+  return (
+    <div className="stage col form">
+      <ToggleGroup label="What needs changing?" description="Choose as many as you like." options={REASONS} value={reasons} onValueChange={setReasons} />
+      <ToggleGroup
+        label="Show"
+        size="sm"
+        defaultValue={["pending"]}
+        options={[
+          { value: "pending", label: "Pending" },
+          { value: "changes", label: "Changes" },
+          { value: "approved", label: "Approved" },
+          { value: "archived", label: "Archived", disabled: true },
+        ]}
+      />
+    </div>
+  );
+}
+
+/** En un formulario: viaja un valor por cada botón marcado, y al reiniciar vuelven a como empezaron. */
+export function ToggleFormDemo() {
+  const [sent, setSent] = useState<string | null>(null);
+  return (
+    <form
+      className="stage col form"
+      onSubmit={e => {
+        e.preventDefault();
+        setSent(new FormData(e.currentTarget).getAll("topics").join(", ") || "nothing");
+      }}
+      onReset={() => setSent(null)}
+    >
+      <ToggleGroup
+        label="Topics"
+        name="topics"
+        defaultValue={["match"]}
+        options={[
+          { value: "match", label: "Match day" },
+          { value: "signings", label: "Signings" },
+          { value: "academy", label: "Academy" },
+          { value: "shop", label: "Shop" },
+        ]}
+      />
+      <div className="row">
+        <Button type="submit" size="sm">
+          Send
+        </Button>
+        <Button type="reset" variant="surface" size="sm">
+          Reset
+        </Button>
+      </div>
+      <span className="hint" data-testid="toggle-form-out">
+        {sent === null ? "Not sent yet" : `Sent: ${sent}`}
+      </span>
+    </form>
+  );
+}
+
+const STATUSES = [
+  { label: "Pending", variant: "surface" },
+  { label: "Changes", variant: "danger" },
+  { label: "Approved", variant: "accent" },
+] as const;
+
+/** Los tonos y una etiqueta que cambia de estado: cambia de ancho y el tono nuevo crece desde el centro. */
+export function BadgeDemo() {
+  const [i, setI] = useState(0);
+  const st = STATUSES[i]!;
+  return (
+    <div className="stage col">
+      <div className="row">
+        <Badge>Pending</Badge>
+        <Badge variant="danger">Changes</Badge>
+        <Badge variant="accent">Approved</Badge>
+        <Badge variant="solid">Draft</Badge>
+      </div>
+      <div className="row">
+        <Badge variant={st.variant} data-testid="badge-live">
+          {st.label}
+        </Badge>
+        <Button variant="surface" size="sm" onClick={() => setI((i + 1) % STATUSES.length)}>
+          Next state
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+// retratos dibujados (sin red): un degradado de fondo, la cabeza y los hombros
+const portrait = (a: string, b: string, skin: string) =>
+  "data:image/svg+xml;utf8," +
+  encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="80" height="80" fill="url(#g)"/><circle cx="40" cy="33" r="14" fill="${skin}"/><path d="M13 80c2-16 13-25 27-25s25 9 27 25z" fill="#2b2925"/></svg>`,
+  );
+export const PHOTOS = [portrait("#cfe0bd", "#7fa35f", "#f1d9c4"), portrait("#f3d3c9", "#c9776a", "#c8956f"), portrait("#d9d4ea", "#8a7fb5", "#e9c7a6")];
+// una imagen que no se puede leer: falla sin pedir nada a la red
+export const BROKEN_PHOTO = "data:image/png;base64,AAAA";
+
+/** Tamaños, sin foto y con una foto que falla: quedan las iniciales. La lenta entra con un fundido. */
+export function AvatarDemo() {
+  const [late, setLate] = useState<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  return (
+    <div className="stage col">
+      <div className="row">
+        <Avatar name="Ada Lovelace" src={PHOTOS[0]} size="lg" />
+        <Avatar name="Grace Hopper" src={PHOTOS[1]} />
+        <Avatar name="Katherine Johnson" src={PHOTOS[2]} size="sm" />
+      </div>
+      <div className="row">
+        <Avatar name="Linus Torvalds" size="lg" />
+        <Avatar name="Margaret Hamilton" src={BROKEN_PHOTO} />
+        <Avatar name="Álvaro" size="sm" />
+      </div>
+      <div className="row">
+        <Avatar name="Hedy Lamarr" src={late} data-testid="avatar-late" />
+        <Button
+          variant="surface"
+          size="sm"
+          onClick={() => {
+            setLate(null);
+            clearTimeout(timer.current);
+            timer.current = setTimeout(() => setLate(PHOTOS[(Math.random() * 3) | 0]!), 700);
+          }}
+        >
+          Load photo
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+const VOTES = [
+  { name: "Ada Lovelace", photo: PHOTOS[0], vote: "Approved" },
+  { name: "Grace Hopper", photo: PHOTOS[1], vote: "Changes" },
+  { name: "Linus Torvalds", photo: null, vote: "Pending" },
+] as const;
+
+/** Quién ha votado: avatar (decorativo, con el nombre al lado) y etiqueta de estado. */
+export function VotesDemo() {
+  return (
+    <ul className="votes" aria-label="Votes">
+      {VOTES.map(v => (
+        <li key={v.name} className="votes__row">
+          <Avatar name={v.name} src={v.photo} size="sm" alt="" />
+          <span className="votes__name">{v.name}</span>
+          <Badge variant={v.vote === "Approved" ? "accent" : v.vote === "Changes" ? "danger" : "surface"}>{v.vote}</Badge>
+        </li>
+      ))}
+    </ul>
   );
 }

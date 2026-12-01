@@ -6,15 +6,17 @@ Funciona en **Next.js** y **Astro** (como isla de React). Solo depende de React 
 
 | Componente | Qué hace |
 | --- | --- |
-| `Button` | Normal → cargando (se encoge a círculo en su sitio, sin mover lo de al lado) → hecho (el check se dibuja). `useButtonStatus` lo gestiona solo. `variant="danger"` para acciones destructivas; `iconOnly` para un botón redondo con solo un icono. |
+| `Button` | Normal → cargando (se encoge a círculo en su sitio, sin mover lo de al lado) → hecho (el check se dibuja). `useButtonStatus` lo gestiona solo. `variant="danger"` para acciones destructivas; `iconOnly` para un botón redondo con solo un icono; `fullWidth` para que ocupe el ancho de su contenedor (en móvil; dos en una fila se lo reparten). |
 | `LinkButton` | El mismo botón cuando lleva a otra página: un enlace de verdad (`href`), con la misma forma y pulsación. Con `as`, el enlace del framework (p. ej. `Link` de Next.js). Sin JavaScript (Astro sin isla) se ve, mide y se hunde al pulsarlo igual. |
 | `Menu`, `ContextMenu` | El botón «…» se transforma en el menú; también con clic derecho o pulsación larga. Se coloca solo para no salirse de la ventana. |
 | `Switch` | Interruptor cuya bolita se estira al cambiar: cada borde va en su propio muelle. |
+| `ToggleGroup` | Botones que se marcan y desmarcan, con selección múltiple (motivos, filtros): el tono marcado crece desde el centro y el check se dibuja delante del texto. |
 | `Checkbox`, `RadioGroup` | Casilla y botones de opción: al marcar, el negro crece desde el centro y el check se dibuja; el estado mixto es una raya. Las flechas mueven y eligen en el grupo. |
 | `SegmentedControl` | Pestañas con indicador líquido; las etiquetas cambian de color justo por donde pasa. |
 | `Slider` | Manipulación directa; al pasarte del límite se estira y al soltar vuelve con su velocidad. |
 | `Select` | El campo se transforma en la lista de opciones; teclado de `<select>`. En pantallas táctiles abre el selector nativo del sistema. |
 | `TextField` | La etiqueta sube al escribir; anillo de foco y de error, mensaje que entra con desenfoque, check de «correcto» y botón para ver la contraseña. |
+| `TextArea` | El campo de texto de varias líneas, con la misma etiqueta, anillo y mensaje: crece con el texto, con un muelle, hasta un máximo de líneas y luego se desplaza por dentro. |
 | `MediaPlayer` | Island compacta que se abre en reproductor: play/pausa que se transforma y barra arrastrable (`Scrubber`). |
 | `ChartCard`, `LineChart` | La línea se dibuja sola; tooltip con puntero o flechas; la cifra cuenta hasta su valor. |
 | `CommandPalette` | Paleta ⌘K: filtra al escribir, el resaltado se desliza, Enter ejecuta, Esc cierra. `useCommandK`, `Kbd` y `CommandPaletteTrigger` incluidos. |
@@ -26,6 +28,8 @@ Funciona en **Next.js** y **Astro** (como isla de React). Solo depende de React 
 | `Accordion`, `Collapsible` | Secciones que se abren con muelle; abrir una puede cerrar la otra en el mismo movimiento. La búsqueda del navegador abre la sección donde encuentra el texto. |
 | `Tabs` | Pestañas con su contenido: el panel entra en el sentido del indicador y la altura se adapta. |
 | `ReorderList` | Lista que se reordena arrastrando por el asa: la fila sigue al dedo, las demás se apartan y al soltar se asienta. También con teclado, y cualquier cambio de orden se anima. |
+| `Badge` | Etiqueta de estado pequeña, con los tonos de los botones: si cambia de estado, cambia de ancho y el tono nuevo crece desde el centro. |
+| `Avatar` | La foto de una persona en un círculo, en tres tamaños; sin foto, o si no carga, sus iniciales. |
 | `Progress`, `ProgressRing` | Barra y anillo de progreso: el valor avanza con un muelle; sin valor, un tramo cruza la barra sin parar, saliendo estirado y encogiéndose al final. Al terminar, el anillo se transforma en un check. |
 | `Skeleton`, `SkeletonSwap` | Huecos con la forma de lo que va a llegar y un brillo que los recorre; al llegar el contenido, se funden en él y la altura se adapta. |
 | `Presence`, `PresenceGroup`, `AutoHeight` | Aparecer y desaparecer con muelle (también en listas) y alturas que siguen a su contenido, para tus propias pantallas. |
@@ -38,7 +42,7 @@ Todos se manejan con teclado y lector de pantalla, y respetan «reducir movimien
 Se instala desde GitHub, fijando una versión (una etiqueta del repositorio). Así el proyecto no cambia aunque Mochi siga avanzando, y se pasa a otra versión cuando se decide:
 
 ```bash
-npm install github:RodzCantCode/mochi#v0.3.2
+npm install github:RodzCantCode/mochi#v0.4.0
 ```
 
 Al instalarse, npm lo compila solo. Probado en un proyecto vacío con React 18.3 (el 2026-10-01 la 0.2.0, la 0.3.0 y la 0.3.1; el 2026-11-30 la 0.3.2): se instalan y los componentes se renderizan en el servidor. En un despliegue real también funciona: la web de Horizon Sport (https://www.horizonsport.co) usa `github:RodzCantCode/mochi#v0.3.0` y Vercel la instala y compila desde GitHub en cada despliegue desde el 2026-10-01.
@@ -205,4 +209,4 @@ La carpeta `reel/` es el prototipo del vídeo con el que nació el sistema (una 
 - **Distribución**: se instala por versión desde GitHub y ya funciona en un despliegue real (ver «Instalar en un proyecto»). Si algún día hace falta, la otra opción es publicarlo en npm.
 - **App móvil**: cuando se elija la tecnología, los valores (`mochi-ui/tokens`) sirven tal cual; los componentes habrá que rehacerlos para esa plataforma.
 - **Alto contraste**: todos los componentes tienen reglas para los colores forzados del sistema (`forced-colors`, el alto contraste de Windows): lo que era sombra pasa a contorno y lo encendido, elegido o resaltado toma los colores de resaltado del sistema. Comprobado solo emulado en Chromium, no en un Windows real.
-- **Colores de estado**: hay rojo de error (`danger`, `danger-strong`) y «correcto» usa el matcha profundo (`accent-strong`). No hay color de aviso (ámbar); se añadirá si algún componente lo necesita.
+- **Colores de estado**: hay rojo de error (`danger`, `danger-strong`) y «correcto» usa el matcha profundo (`accent-strong`). No hay color de aviso (ámbar); se añadirá si algún componente lo necesita (`Badge` no: usa los tonos de los botones, y cada proyecto decide qué estado lleva cada uno).

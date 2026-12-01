@@ -28,6 +28,12 @@ export interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement
   icon?: ReactNode;
   /** Solo un icono como contenido: el botón es un círculo. Ponle `aria-label`. */
   iconOnly?: boolean;
+  /**
+   * Ocupa todo el ancho de su contenedor (p. ej. «Guardar» al pie de un formulario en móvil). En
+   * una fila flex, dos botones así se reparten el ancho a partes iguales. Al cargar encoge a
+   * círculo en el centro de su hueco. Sin efecto con `iconOnly`.
+   */
+  fullWidth?: boolean;
   children: ReactNode;
   /** Lo que oye un lector de pantalla mientras carga. */
   loadingLabel?: string;
@@ -48,6 +54,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     size = "md",
     icon,
     iconOnly,
+    fullWidth,
     children,
     loadingLabel = "Loading",
     successLabel = "Done",
@@ -75,6 +82,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
         padding={busy || iconOnly ? "0" : `0 ${px}px`}
         pressScale={busy ? undefined : 0.965}
         holdSpace
+        fullWidth={fullWidth && !iconOnly}
         className={cx("mochi-button", className)}
         data-size={size}
         data-icon-only={iconOnly || undefined}
@@ -120,6 +128,8 @@ export interface LinkButtonProps extends Omit<AnchorHTMLAttributes<HTMLAnchorEle
   icon?: ReactNode;
   /** Solo un icono como contenido: el enlace es un círculo. Ponle `aria-label`. */
   iconOnly?: boolean;
+  /** Ocupa todo el ancho de su contenedor, como en Button. Sin efecto con `iconOnly`. */
+  fullWidth?: boolean;
   children: ReactNode;
 }
 
@@ -128,7 +138,7 @@ export interface LinkButtonProps extends Omit<AnchorHTMLAttributes<HTMLAnchorEle
  * copia, funciona sin JavaScript) con la misma forma, tamaños y pulsación que Button.
  */
 export const LinkButton = forwardRef<HTMLAnchorElement, LinkButtonProps>(function LinkButton(
-  { as = "a", variant = "solid", size = "md", icon, iconOnly, children, className, ...rest },
+  { as = "a", variant = "solid", size = "md", icon, iconOnly, fullWidth, children, className, ...rest },
   ref,
 ) {
   const { h, px } = SIZES[size];
@@ -143,6 +153,7 @@ export const LinkButton = forwardRef<HTMLAnchorElement, LinkButtonProps>(functio
       width={iconOnly ? h : undefined}
       padding={iconOnly ? "0" : `0 ${px}px`}
       pressScale={0.965}
+      fullWidth={fullWidth && !iconOnly}
       className={cx("mochi-button", className)}
       data-size={size}
       data-icon-only={iconOnly || undefined}

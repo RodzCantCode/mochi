@@ -10,6 +10,10 @@ export { RadioGroup, type RadioGroupProps, type RadioOption } from "./components
 export { SegmentedControl, type SegmentedControlProps, type SegmentedOption } from "./components/SegmentedControl.js";
 export { Slider, type SliderProps } from "./components/Slider.js";
 export { TextField, type TextFieldProps } from "./components/TextField.js";
+export { TextArea, type TextAreaProps } from "./components/TextArea.js";
+export { Badge, type BadgeProps } from "./components/Badge.js";
+export { ToggleGroup, type ToggleGroupProps, type ToggleOption } from "./components/ToggleGroup.js";
+export { Avatar, type AvatarProps } from "./components/Avatar.js";
 export { MediaPlayer, PlayPauseIcon, Scrubber, type MediaPlayerProps, type ScrubberProps } from "./components/MediaPlayer.js";
 export { LineChart, type LineChartProps, type ChartPoint } from "./components/LineChart.js";
 export { nearestIndex } from "./components/chartMath.js";

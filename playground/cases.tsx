@@ -24,7 +24,10 @@ import {
   Slider,
   Switch,
   TextField,
+  TextArea,
+  ToggleGroup,
   Tooltip,
+  useButtonStatus,
 } from "../src/index.js";
 
 /** Un diálogo abierto dentro de otro; el de dentro puede no cerrarse con Esc. */
@@ -267,6 +270,66 @@ function FormsReset() {
   );
 }
 
+/** Campo de varias líneas y botones que se marcan dentro de un formulario que se reinicia. */
+function NewFormsReset() {
+  return (
+    <div className="stage col form">
+      <form id="nf">
+        <TextArea id="nta" name="note" label="Note" defaultValue="first" />
+        <ToggleGroup
+          name="reasons"
+          aria-label="Reasons"
+          defaultValue={["a"]}
+          options={[
+            { value: "a", label: "Data" },
+            { value: "b", label: "Faces" },
+            { value: "c", label: "Colours", disabled: true },
+          ]}
+        />
+        <button type="reset" id="nreset">
+          Reset
+        </button>
+      </form>
+    </div>
+  );
+}
+
+/** Dos botones a todo el ancho en una fila de ancho variable (las pruebas lo cambian). */
+function FullNarrow() {
+  const go = useButtonStatus(() => new Promise(r => setTimeout(r, 1200)));
+  const go3 = useButtonStatus(() => new Promise(r => setTimeout(r, 1200)));
+  return (
+    <div className="stage col" style={{ alignItems: "flex-start" }}>
+      <div id="fn" style={{ width: 360, display: "flex", gap: 10 }}>
+        <Button variant="surface" fullWidth id="fn-a">
+          Request changes
+        </Button>
+        <Button fullWidth id="fn-b" status={go.status} onClick={go.run}>
+          Approve
+        </Button>
+      </div>
+      {/* uno normal junto a uno a todo el ancho */}
+      <div id="fn2" style={{ width: 360, display: "flex", gap: 10 }}>
+        <Button variant="surface" id="fn2-a">
+          Back to list
+        </Button>
+        <Button fullWidth id="fn2-b">
+          Continue
+        </Button>
+      </div>
+      {/* estirados desde fuera con flex: 1 */}
+      <div id="fn3" style={{ width: 400, display: "flex", gap: 10 }}>
+        <Button variant="surface" fullWidth style={{ flex: 1 }} id="fn3-a">
+          Cancel
+        </Button>
+        <Button fullWidth style={{ flex: 1 }} id="fn3-b" status={go3.status} onClick={go3.run}>
+          Send
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 /** Valores que no son un número (0/0), pasos decimales y controles desactivados. */
 function OddValues() {
   const [v, setV] = useState(Number.NaN);
@@ -432,6 +495,8 @@ function PaletteLive() {
 const CASES: Record<string, () => ReactNode> = {
   "lost-origin": () => <LostOrigin />,
   "forms-reset": () => <FormsReset />,
+  "new-forms": () => <NewFormsReset />,
+  "full-narrow": () => <FullNarrow />,
   "odd-values": () => <OddValues />,
   layers: () => <Layers />,
   "reorder-remount": () => <ReorderRemount />,

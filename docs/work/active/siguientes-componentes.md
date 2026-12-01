@@ -1,6 +1,9 @@
 # Siguientes componentes de Mochi
 
-> **Actualizado:** 2026-11-30. Quinta revisión, de toda la librería y el sitio de pruebas: sus
+> **Actualizado:** 2026-12-01. Encargo de `phsport-app` para la 0.4.0 (botón a todo el ancho,
+> campo de varias líneas, botones que se marcan, etiqueta de estado y avatar): hecho, probado y
+> subido a GitHub como la 0.4.0 (etiqueta `v0.4.0`, aprobado por el usuario). Antes,
+> 2026-11-30: quinta revisión, de toda la librería y el sitio de pruebas: sus
 > 41 hallazgos están corregidos, cada uno con su prueba, y subidos a GitHub como la 0.3.2
 > (2026-11-30, para que `phsport-app` la instale por versión); ocho más
 > esperan decisión del usuario (ver «Bloqueos»). Lo anterior (2026-10-01): los 11 fallos de la cuarta revisión y uno más del arrastre,
@@ -347,6 +350,19 @@ interacción en verde y su ficha publicada en el sistema de diseño.
     iOS, un trazo con `stroke-dashoffset` 1 no pinta nada; el punto sale solo con un trazo casi
     sin dibujar (0,999), que era el caso del anillo, ya arreglado.
   - Alto contraste en todos los componentes (ver «Decisiones tomadas»).
+- **0.4.0, pedida por `phsport-app` (2026-12-01, subida con la etiqueta `v0.4.0`):** la sesión de esa app, con el reparto
+  aprobado por el usuario allí («Si son piezas reutilizables, sí… si es algo puntual… no merece el
+  esfuerzo»), pidió lo genérico de su pantalla de revisión de diseños; lo propio de la app (la
+  tarjeta que se desliza, la lista de votos, la subida de archivos) se queda allí. Hecho:
+  - `Button` y `LinkButton` ganan `fullWidth` (antes, el ancho en línea de `MorphBox` anulaba un
+    `w-full` de fuera; lo había apuntado la auditoría de octubre de `phsport-app`).
+  - `TextArea`: el campo de varias líneas, con la API de `TextField` más `minRows` y `maxRows`.
+  - `ToggleGroup`: botones que se marcan, con selección múltiple (`aria-pressed` en un grupo).
+  - `Badge`: etiqueta de estado con los tonos de `Button`; sin ámbar.
+  - `Avatar`: foto con iniciales de reserva, en tres tamaños.
+  Cada uno con su página en el sitio de pruebas (y la ventana de revisión de la app montada con
+  ellos en «Text area»), pruebas y ficha en `design-system-src/components/`. El mensaje bajo el
+  campo pasó a `src/internal/fieldMessage.tsx` para que lo compartan `TextField` y `TextArea`.
 - **Plan acordado:** pulir Mochi aquí antes de integrarlo en `phsport-app` (en una sesión aparte
   en esa carpeta; el mensaje para arrancarla se le dio al usuario en el chat).
 - El usuario probó en su iPhone (Safari) la paleta y la hoja de «Rename» tras los arreglos:
@@ -462,6 +478,37 @@ interacción en verde y su ficha publicada en el sistema de diseño.
     comprimido, sin React; los 42,4 kB que figuran más arriba, del 2026-09-29, se midieron
     de otra forma y no son comparables).
 
+- **0.4.0 (2026-12-01), lo que no se deduce a simple vista del código:**
+  - **A todo el ancho** (`fullWidth` en `MorphBox`): en reposo el ancho lo pone el CSS
+    (`width: 100%`, con el ancho del contenido como mínimo en línea), así que sigue al contenedor
+    sin animar y se puede estirar desde fuera. Solo mientras encoge o vuelve (un botón cargando)
+    escribe el muelle el ancho, con `flex-shrink: 0` para que en una fila flex no ceda ancho a su
+    vecina (si cediera, el círculo se aplastaría en óvalo). El ancho libre se mide quitando un
+    instante lo que escribe el muelle (`measureFreeWidth`), al montar y cuando cambian la forma o
+    su contenedor. Si el texto no cabe, el botón mide al menos su texto, no lo recorta. Con
+    `flex: 1` desde fuera también encoge a círculo: mientras manda el muelle escribe además
+    `flex-grow: 0` y `flex-basis: auto`, y al volver repone lo que hubiera en línea. Si el
+    contenedor cambia mientras carga, el hueco reservado lo sigue.
+  - **Ningún botón encoge ya por debajo de su texto en una fila flex** (`flex-shrink: 0` en
+    `Button`, `LinkButton`, `Badge` y `ToggleGroup` que no van a todo el ancho). Antes, con su
+    contenido en posición absoluta, su mínimo era 0: junto a uno a todo el ancho (o en una fila
+    estrecha) se aplastaba y recortaba el texto. Ahora, si no cabe, se sale, como un botón nativo.
+  - **`ToggleGroup` marcado va en `fill`**, no en `solid`: en oscuro, `solid` casi no se distingue
+    de un botón sin marcar (lo mismo que llevó a invertir el botón principal de las ventanas).
+  - **`Badge` usa los nombres de tono de `Button`** (`surface` es lo neutro) y no decide qué estado
+    lleva cada tono: `phsport-app` propuso pendiente en neutro, cambios en `danger` y aprobado en
+    `accent`, sin ámbar. Es plana (sin sombra) y la `surface` lleva filo para verse sobre blanco.
+  - **`TextArea` crece en dos tiempos:** el `<textarea>` toma su alto al momento (lo que se
+    escribe no espera) y la caja lo sigue con `snappy` recortando la línea nueva (`overflow:
+    clip`: con `hidden`, el navegador desplazaba la caja para enseñar el cursor y la etiqueta
+    subía 9 px). El texto empieza bajo la etiqueta subida, dentro de la caja, para que al
+    desplazarse no pase por debajo de ella. En el HTML del servidor sale con las líneas de su
+    texto (`rows` cuenta los saltos) y, donde existe `field-sizing`, también con las que reparte
+    el ancho: no salta al hidratar.
+  - **`Avatar`** sin JavaScript enseña la foto si carga y las iniciales debajo si falla; con
+    JavaScript, la que ya estaba (caché, o antes de hidratar) no se anima y la que tarda entra
+    con un fundido.
+
 ## Intentos fallidos
 
 - **React 18 junto al 19 como alias de npm** (`react18@npm:react@18.3.1`) para comprobar las
@@ -486,6 +533,30 @@ interacción en verde y su ficha publicada en el sistema de diseño.
   comprobador lo inserta ahora con una función.
 
 ## Verificación realizada
+
+El 2026-12-01, la 0.4.0 (antes de guardarla):
+- `npm run typecheck` sin errores; `npm test` 103/103 (once nuevas: lo que sale del servidor de
+  `fullWidth`, `TextArea`, `ToggleGroup`, `Badge` y `Avatar`); `npm run design-system` 56/56
+  (las cuatro fichas nuevas, en claro y oscuro, con React 18.3).
+- `npm run test:e2e` 356/356 en Chromium y 349/349 en WebKit (35 y 34 nuevas en el bloque «0.4.0»
+  del final de `test/e2e.mjs`; la de colores forzados solo en Chromium). Casos ocultos nuevos:
+  `#/_cases/new-forms` y `full-narrow`.
+- La batería entera con React 18.3.1 (la de `phsport-app`): 356/356 en Chromium, con el sitio
+  compilado fuera del repo con alias de Vite a una copia de React 18.3.1 y una copia de
+  `test/e2e.mjs` que sirve esa compilación (y la de modo desarrollo).
+- Revisión independiente con contexto limpio: seis fallos con caso (un botón normal junto a uno a
+  todo el ancho se aplastaba; con `flex: 1` no encogía a círculo; el hueco no seguía al
+  contenedor mientras cargaba; quitar `fullWidth` a mitad dejaba un estilo; la etiqueta del
+  campo de varias líneas saltaba 9 px al añadir una línea; el campo saltaba al hidratar con texto
+  largo). Corregidos, cada uno con su prueba, y los scripts del revisor repetidos: ya dan lo
+  esperado.
+- Simulador de iOS (iPhone 17, iOS 27, Safari): la hoja de revisión (aviso sin motivo, marcar,
+  enviar), los botones que se marcan en claro y oscuro y los avatares (la foto que falla deja las
+  iniciales, sin icono roto). No se pudo escribir en el campo de varias líneas desde el simulador
+  (la herramienta no teclea en él): su crecimiento al escribir está probado en WebKit de
+  escritorio, no en iOS.
+- Capturas revisadas a ojo de las cuatro páginas nuevas y del botón a todo el ancho, en claro y
+  oscuro, a 1280 y 390 px.
 
 El 2026-11-30, antes de subir la 0.3.2 (los mismos archivos que el 2026-11-17 más el cambio de
 versión): `npm run typecheck` sin errores, `npm test` 92/92, `npm run design-system` 48/48,
@@ -683,7 +754,7 @@ Esperan decisión del usuario:
      1,84:1 (mínimo 3:1), y el del enlace de la página actual del sitio a 1,65:1.
   3. Áreas de toque por debajo de 40 px: casilla 22 de alto, radio `sm` 18, interruptor 32 y
      24, pestañas 36 y 30, botón `sm` 36, asa de la lista 32, barra del reproductor 24, acción
-     del aviso 36. Ampliarlas sin que se vea pide más separación entre filas.
+     del aviso 36; y en la 0.4.0, `ToggleGroup` 36 y 32 (los mismos altos que el botón `sm`). Ampliarlas sin que se vea pide más separación entre filas.
   4. La tipografía va en px: no sigue el tamaño de letra por defecto del navegador (el zoom de
      página sí funciona). Pasar a `rem` exige soltar los altos fijos.
   5. Sitio, en claro: la etiqueta «nuevo» a 2,81:1 y el texto de error sobre las tarjetas de
@@ -693,7 +764,8 @@ Esperan decisión del usuario:
   7. `ChartCard` renderizado en el servidor enseña «0» y la gráfica vacía hasta que llega
      JavaScript. Pintar la cifra final cambia la animación de la cuenta.
   8. Un campo con error, al enfocarlo, casi no cambia (el filo rojo pasa de 1,5 a 2 px).
-- Publicar el sistema de diseño con las seis fichas nuevas (está generado en
+- Publicar el sistema de diseño con las diez fichas nuevas (seis de antes y las cuatro de la 0.4.0:
+  `TextArea`, `ToggleGroup`, `Badge` y `Avatar`; está generado en
   `design-system/project/`, sin publicar). Hay un icono nuevo, `GripIcon`: al publicar hay que
   subirlo y apuntar su id en `design-system-src/uploads.json`.
 
@@ -710,7 +782,9 @@ Esperan decisión del usuario:
    aparte, repaso de las animaciones (el movimiento solo responde al usuario), tema de marca con
    las variables `--mochi-*` y la portada primero con `LinkButton`, midiendo el peso. Lo que
    falte en Mochi se apunta y se hace aquí.
-4. Integrar Mochi en `phsport-app` desde una sesión en esa carpeta.
+4. Integrar Mochi en `phsport-app` desde una sesión en esa carpeta (en marcha). Lo que pidió para
+   su pantalla de revisión de diseños está en la 0.4.0 (subida, etiqueta `v0.4.0`); la instala
+   esa sesión. Lo que le falte se apunta y se hace aquí.
 5. Al cerrar la tarea: retirar este traspaso y mover lo permanente (la receta, la política de
    Radix) a documentación estable.
 

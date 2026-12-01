@@ -103,6 +103,10 @@
 /* antes de medirse (el HTML del servidor, o sin JavaScript) se ciñe a su contenido, como después:
    en una columna flex o en una rejilla no se estira a todo el ancho */
 .mochi-morph:not([data-measured]) { width: fit-content; }
+/* a todo el ancho: lo decide el contenedor, también antes de medirse y en el HTML del servidor
+   (en reposo el muelle no escribe el ancho; solo mientras encoge o vuelve) */
+.mochi-morph[data-full-width] { display: flex; width: 100%; }
+.mochi-morph[data-full-width]:not([data-measured]) { min-width: max-content; }
 .mochi-morph[data-measured] > .mochi-morph__content {
   position: absolute;
   left: 50%;
@@ -162,6 +166,84 @@ button.mochi-morph[aria-disabled="true"] { cursor: default; }
   50% { stroke-dasharray: 60 100; }
 }
 @keyframes mochi-draw { to { stroke-dashoffset: 0; } }
+
+/* ---------------------------------------------------------------- etiqueta de estado */
+
+/* pequeña y plana (sin la sombra que levanta los botones); la blanca lleva filo para verse sobre
+   una tarjeta blanca */
+.mochi-badge { height: 24px; font: var(--mochi-text-label); cursor: default; }
+.mochi-badge.mochi-morph[data-tone] { box-shadow: none; }
+.mochi-badge.mochi-morph[data-tone="surface"] { box-shadow: inset 0 0 0 1px var(--mochi-surface-border-strong); }
+.mochi-badge.mochi-morph[data-tone="solid"] { box-shadow: inset 0 0 0 1px var(--mochi-solid-border); }
+
+/* ---------------------------------------------------------------- botones que se marcan */
+
+.mochi-toggle-group { font-family: var(--mochi-font-sans); letter-spacing: -0.01em; color: var(--mochi-on-canvas); }
+.mochi-toggle-group__label { margin-bottom: 12px; font: 560 15px/20px var(--mochi-font-sans); }
+.mochi-toggle-group[data-size="sm"] .mochi-toggle-group__label { margin-bottom: 10px; font: 560 13px/16px var(--mochi-font-sans); }
+.mochi-toggle-group__list { display: flex; flex-wrap: wrap; gap: 8px; }
+.mochi-toggle-group > .mochi-choice__msg .mochi-choice__msgtext { padding-top: 10px; }
+/* lo marcado va en `fill`: negro en claro, como `solid`, y blanco roto en oscuro, donde `solid`
+   casi no se distingue de un botón sin marcar (como el botón principal dentro de una ventana) */
+.mochi-toggle { height: 36px; font: var(--mochi-text-label); --mochi-solid: var(--mochi-fill); --mochi-on-solid: var(--mochi-on-fill); }
+/* como un botón nativo, no encogen por debajo de su texto en una fila flex (con el contenido en
+   posición absoluta su mínimo sería 0 y el texto se recortaría); a todo el ancho sí ceden */
+.mochi-button:not([data-full-width]),
+.mochi-badge,
+.mochi-toggle { flex-shrink: 0; }
+.mochi-toggle[data-size="sm"] { height: 32px; }
+.mochi-toggle__label { display: inline-flex; align-items: center; gap: 6px; }
+.mochi-toggle__label .mochi-checkmark { margin-left: -3px; }
+/* con error, el filo de los que no están marcados en rojo, como el de las casillas */
+.mochi-toggle-group[data-invalid] .mochi-toggle.mochi-morph[data-tone="surface"] { box-shadow: inset 0 0 0 1.5px var(--mochi-danger), var(--mochi-shadow-surface); }
+
+/* ---------------------------------------------------------------- avatar */
+
+/* las iniciales debajo y la foto encima: sin foto, o si falla, se ven las iniciales */
+.mochi-avatar {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--mochi-on-surface) 9%, var(--mochi-surface));
+  color: var(--mochi-on-surface);
+  font: 560 15px/1 var(--mochi-font-sans);
+  letter-spacing: 0;
+  vertical-align: middle;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.mochi-avatar[data-size="sm"] { width: 32px; height: 32px; font-size: 12px; }
+.mochi-avatar[data-size="lg"] { width: 56px; height: 56px; font-size: 20px; }
+/* un filo por dentro, encima de todo: separa una foto clara de un fondo claro */
+.mochi-avatar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--mochi-surface-border);
+  pointer-events: none;
+}
+.mochi-avatar__img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
+/* la que aún no ha llegado espera oculta y entra con un fundido (solo al llegar: ocultarla es al
+   momento); si falla, fuera */
+.mochi-avatar[data-state="loading"] .mochi-avatar__img { opacity: 0; filter: blur(6px); }
+.mochi-avatar[data-state="loaded"] .mochi-avatar__img {
+  transition: opacity var(--mochi-duration-fade-in) var(--mochi-ease-fade-in), filter var(--mochi-duration-fade-in) var(--mochi-ease-fade-in);
+}
+.mochi-avatar[data-state="loaded"] .mochi-avatar__initials { visibility: hidden; transition: visibility 0s var(--mochi-duration-fade-in); }
+.mochi-avatar[data-state="error"] .mochi-avatar__img { display: none; }
 
 /* ---------------------------------------------------------------- interruptor */
 
@@ -552,6 +634,40 @@ button.mochi-morph[aria-disabled="true"] { cursor: default; }
 }
 .mochi-field__msgtext[data-kind="error"] { color: var(--mochi-danger-strong); }
 .mochi-field__msgtext svg { flex: none; color: var(--mochi-danger); }
+
+/* ---------------------------------------------------------------- campo de varias líneas */
+
+/* el texto empieza bajo la etiqueta subida (lo que se desplaza no pasa por debajo de ella) y la
+   caja crece con él: el muelle escribe su alto y recorta la línea nueva hasta llegar */
+.mochi-textarea__box {
+  padding: 25px 0 12px;
+  border-radius: var(--mochi-radius-lg);
+  overflow: hidden;
+  /* sin desplazarse para enseñar el cursor: así solo se descubre la línea nueva por abajo */
+  overflow: clip;
+}
+.mochi-textarea__input {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+  resize: none;
+  background: transparent;
+  color: var(--mochi-on-surface);
+  font: var(--mochi-text-body-lg);
+  letter-spacing: inherit;
+  overflow-y: hidden;
+  /* antes de JavaScript (el HTML del servidor) mide lo que su texto, entre sus líneas mínima y
+     máxima (en línea); luego manda el alto que pone el componente */
+  field-sizing: content;
+  -webkit-tap-highlight-color: transparent;
+}
+.mochi-textarea__input::placeholder { color: var(--mochi-on-surface-muted); opacity: 0; transition: opacity 120ms linear; }
+.mochi-field[data-focused] .mochi-textarea__input::placeholder { opacity: 1; }
+.mochi-field[data-disabled] .mochi-textarea__input { cursor: default; }
 
 /* ---------------------------------------------------------------- selector */
 
@@ -1630,6 +1746,8 @@ button.mochi-morph[aria-disabled="true"] { cursor: default; }
   .mochi-checkmark path { animation: none; stroke-dashoffset: 0; }
   .mochi-player__ctl { transition: none; }
   .mochi-button:not([data-measured]) { transition: none; }
+  .mochi-avatar[data-state="loaded"] .mochi-avatar__img,
+  .mochi-avatar[data-state="loaded"] .mochi-avatar__initials { transition: none; }
   .mochi-skeleton { animation: none; background-image: none; }
   /* lo indeterminado se queda quieto y respira */
   .mochi-progress[data-state="indeterminate"] .mochi-progress__bar,
@@ -1663,7 +1781,13 @@ button.mochi-morph[aria-disabled="true"] { cursor: default; }
   .mochi-menu,
   .mochi-popover,
   .mochi-drawer,
-  .mochi-toast { outline: 1px solid CanvasText; outline-offset: -1px; }
+  .mochi-toast,
+  .mochi-badge,
+  .mochi-avatar { outline: 1px solid CanvasText; outline-offset: -1px; }
+  /* los que están marcados, en los colores de resaltado del sistema */
+  .mochi-toggle[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  .mochi-toggle[aria-pressed="true"] .mochi-swap__layer { color: HighlightText !important; }
+  .mochi-toggle-group[data-invalid] .mochi-toggle[aria-pressed="false"] { outline: 2px solid LinkText; outline-offset: -2px; }
   /* reproductor y gráfica: lo que solo era fondo o trazo de color (portada, disco, ecualizador,
      barra de avance, línea) pasa a contorno o al color del texto */
   .mochi-player,

@@ -48,9 +48,33 @@ export interface MorphBoxProps extends Omit<HTMLAttributes<HTMLElement>, "childr
    * lado. Usa los márgenes laterales de la forma.
    */
   holdSpace?: boolean;
+  /**
+   * Ocupa todo el ancho que le deja su contenedor (como un bloque), en vez del de su contenido.
+   * El ancho lo decide el CSS (`width: 100%`), así que también vale estirarla desde fuera (p. ej.
+   * `flex: 1`). Si viene `width`, encoge hasta él y vuelve a ocupar el ancho al soltarlo.
+   */
+  fullWidth?: boolean;
   children: ReactNode;
   [key: string]: unknown;
 }
+
+// Ancho que tendría la forma a todo el ancho y en reposo (lo que le da el contenedor, nunca menos
+// que su contenido): se quita un instante lo que escribe el muelle, se mide y se repone, sin que
+// llegue a pintarse
+function measureFreeWidth(el: HTMLElement, contentWidth: number, rest: FlexRest | null): number {
+  const s = el.style;
+  const saved = [s.width, s.minWidth, s.flexShrink, s.flexGrow, s.flexBasis, s.marginLeft, s.marginRight] as const;
+  s.width = "";
+  s.minWidth = `${contentWidth}px`;
+  if (rest) [s.flexShrink, s.flexGrow, s.flexBasis] = rest;
+  s.marginLeft = "";
+  s.marginRight = "";
+  const free = el.offsetWidth;
+  [s.width, s.minWidth, s.flexShrink, s.flexGrow, s.flexBasis, s.marginLeft, s.marginRight] = saved;
+  return free;
+}
+/** Lo que había en línea en `flex-shrink`, `flex-grow` y `flex-basis` (p. ej. `style={{ flex: 1 }}`) antes de que mandara el muelle. */
+type FlexRest = readonly [string, string, string];
 
 const TONE_COLOR: Record<Tone, string> = {
   solid: "var(--mochi-on-solid)",
@@ -71,6 +95,7 @@ export const MorphBox = forwardRef<HTMLElement, MorphBoxProps>(function MorphBox
     pressScale,
     accessory,
     holdSpace,
+    fullWidth,
     className,
     children,
     onPointerDown,
@@ -88,18 +113,29 @@ export const MorphBox = forwardRef<HTMLElement, MorphBoxProps>(function MorphBox
   const reveal = useRef<HTMLSpanElement>(null);
   const [contentEl, setContentEl] = useState<HTMLSpanElement | null>(null);
   const size = useElementSize(contentEl);
-  const tw = width ?? size?.width;
+  // a todo el ancho: el ancho libre lo da el contenedor (nunca menos que el contenido)
+  const contentW = size?.width ?? 0;
+  const [freeW, setFreeW] = useState<number | null>(null);
+  const fullTarget = fullWidth && freeW !== null ? freeW : undefined;
+  const tw = width ?? (fullWidth ? fullTarget : size?.width);
   const th = height ?? size?.height;
   const measured = tw !== undefined && th !== undefined;
   const everMeasured = useRef(false);
   const firstMeasure = measured && !everMeasured.current;
+  // a todo el ancho y en reposo, el ancho lo pone el CSS (se apunta al pintar): si entonces cambia
+  // el contenedor, la forma ya está en su sitio y el muelle solo se pone al día, sin animar
+  const cssWidth = useRef(false);
+  const flexRest = useRef<FlexRest | null>(null);
+  const ownsMinWidth = useRef(false);
+  const lastTw = useRef(tw);
+  const followsContainer = !!fullWidth && width === undefined && cssWidth.current && tw !== lastTw.current;
   // ancho del contenido la última vez que no había `width` fijado (se apunta al pintar). Al
   // soltar `width`, la medida del contenido nuevo llega un fotograma después: hasta entonces la
   // medida es la de antes y se mantiene el hueco reservado
   const freeWidth = useRef<number | null>(null);
   const fixedSize = useRef<typeof size>(null);
   const stale = width === undefined && size !== null && size === fixedSize.current;
-  const footprint = holdSpace ? (width !== undefined || stale ? freeWidth.current ?? tw : tw) : undefined;
+  const footprint = holdSpace ? (fullWidth ? fullTarget : width !== undefined || stale ? freeWidth.current ?? tw : tw) : undefined;
 
   // tono pintado debajo; mientras difiere de `tone`, la copia del tono nuevo está creciendo
   const [baseTone, setBaseTone] = useState<Tone>(tone);
@@ -124,7 +160,29 @@ export const MorphBox = forwardRef<HTMLElement, MorphBoxProps>(function MorphBox
       if (!el || !measured) return;
       const w = Math.max(0, v.w), h = Math.max(0, v.h);
       const r = radius === "pill" ? h / 2 : Math.min(v.r, h / 2, w / 2);
-      el.style.width = `${w}px`;
+      if (fullWidth) {
+        // en reposo manda el CSS (ancho del contenedor, al menos el del contenido); mientras
+        // encoge o vuelve, el muelle: la forma ni cede ancho a sus vecinas en una fila flex ni se
+        // estira (con `flex: 1` desde fuera, el ancho del muelle no se vería), y al volver se
+        // repone lo que hubiera en línea
+        const byCss = width === undefined && fullTarget !== undefined && Math.abs(v.w - fullTarget) < 0.5;
+        cssWidth.current = byCss;
+        ownsMinWidth.current = true;
+        const st = el.style;
+        if (byCss) {
+          if (flexRest.current) [st.flexShrink, st.flexGrow, st.flexBasis] = flexRest.current;
+          flexRest.current = null;
+          st.width = "";
+          st.minWidth = `${contentW}px`;
+        } else {
+          flexRest.current ??= [st.flexShrink, st.flexGrow, st.flexBasis];
+          st.width = `${w}px`;
+          st.minWidth = "";
+          st.flexShrink = "0";
+          st.flexGrow = "0";
+          st.flexBasis = "auto";
+        }
+      } else el.style.width = `${w}px`;
       el.style.height = `${h}px`;
       el.style.borderRadius = `${r}px`;
       el.style.transform = v.s === 1 ? "" : `scale(${v.s.toFixed(4)})`;
@@ -152,7 +210,7 @@ export const MorphBox = forwardRef<HTMLElement, MorphBoxProps>(function MorphBox
         setBaseTone(tone);
       }
     },
-    { immediate: firstMeasure },
+    { immediate: firstMeasure || followsContainer },
   );
   // se apunta cuando ya se ha pintado: en desarrollo React renderiza dos veces seguidas y, si se
   // apuntara al renderizar, la segunda pasada animaría la primera medida desde ancho 0
@@ -160,7 +218,41 @@ export const MorphBox = forwardRef<HTMLElement, MorphBoxProps>(function MorphBox
     if (measured) everMeasured.current = true;
     if (width !== undefined) fixedSize.current = size;
     else if (size && size !== fixedSize.current) freeWidth.current = size.width;
+    lastTw.current = tw;
   });
+  // el ancho libre se mide al montar y cada vez que cambia la forma o su contenedor (mientras
+  // encoge, su propio tamaño no dice nada del hueco: por eso también el contenedor)
+  useIsoLayoutEffect(() => {
+    const el = shape.current;
+    if (!fullWidth || !el) {
+      // al dejar de estar a todo el ancho (también a mitad de un cambio), fuera lo que solo
+      // servía para eso y vuelve lo que hubiera en línea
+      if (el && ownsMinWidth.current) el.style.minWidth = "";
+      if (el && flexRest.current) [el.style.flexShrink, el.style.flexGrow, el.style.flexBasis] = flexRest.current;
+      ownsMinWidth.current = false;
+      flexRest.current = null;
+      cssWidth.current = false;
+      setFreeW(null);
+      return;
+    }
+    // si cambia el contenido en reposo, su ancho mínimo también
+    if (cssWidth.current) el.style.minWidth = `${contentW}px`;
+    const read = () => {
+      const v = measureFreeWidth(el, contentW, flexRest.current);
+      setFreeW(prev => (prev === v ? prev : v));
+    };
+    read();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    if (el.parentElement) ro.observe(el.parentElement);
+    return () => ro.disconnect();
+  }, [fullWidth, contentW]);
+  // el hueco reservado puede cambiar sin que cambie ningún destino del muelle (el contenedor
+  // cambia mientras carga): se repinta con él
+  useIsoLayoutEffect(() => {
+    if (holdSpace && measured) handle.kick();
+  }, [footprint]);
 
   // soltar no depende de `pressScale`: un botón que pasa a cargar con la tecla aún pulsada la
   // pierde, y al volver se quedaría hundido
@@ -172,6 +264,7 @@ export const MorphBox = forwardRef<HTMLElement, MorphBoxProps>(function MorphBox
       className={cx("mochi-morph", className)}
       data-tone={baseTone}
       data-measured={measured || undefined}
+      data-full-width={fullWidth || undefined}
       style={{ ...initialSize, ...(style as CSSProperties | undefined) }}
       onPointerDown={(e: PointerEvent<HTMLElement>) => {
         // un botón desactivado también recibe el puntero, pero no se hunde

@@ -2329,6 +2329,258 @@ try {
     await dv.close();
   }
 
+  // --- 0.4.0 (2026-12-01): botón a todo el ancho, campo de varias líneas, botones que se marcan,
+  // etiqueta de estado y avatar (pedidos por phsport-app)
+  {
+    const v = await open();
+    const go4 = async (p, hash, wait = 600) => {
+      await p.goto(URL_ + hash);
+      await sleep(wait);
+    };
+
+    // a todo el ancho
+    await go4(v, "#/button");
+    const fw = await v.evaluate(() => {
+      const [a, b, save, link] = [...document.querySelectorAll(".full-demo .mochi-morph")];
+      const w = e => e.getBoundingClientRect().width;
+      return {
+        a: w(a), b: w(b), save: w(save), link: w(link),
+        row: w(document.querySelector(".full-demo__row")),
+        form: w(document.querySelector(".full-demo")),
+        tag: link.tagName,
+        inline: [a, b, save, link].map(e => e.style.width).join("|"),
+      };
+    });
+    check("a todo el ancho: dos botones se reparten la fila a partes iguales", Math.abs(fw.a - fw.b) < 1 && Math.abs(fw.a + fw.b + 10 - fw.row) < 1.5, JSON.stringify(fw));
+    check("a todo el ancho: el botón y el enlace ocupan el ancho del formulario y, en reposo, el ancho lo pone el CSS", Math.abs(fw.save - fw.form) < 1 && Math.abs(fw.link - fw.form) < 1 && fw.tag === "A" && fw.inline === "|||", JSON.stringify(fw));
+    await v.locator(".full-demo > button.mochi-morph").scrollIntoViewIfNeeded();
+    const saveFrames = sampleFrames(v, () => {
+      const s = document.querySelector(".full-demo > button.mochi-morph").getBoundingClientRect();
+      return [s.width, s.height, s.x + s.width / 2, document.querySelector(".full-demo > a.mochi-morph").getBoundingClientRect().y];
+    }, 3400);
+    await v.locator(".full-demo > button.mochi-morph").click();
+    const sf = (await saveFrames).filter(Boolean);
+    // el círculo: los fotogramas en que ancho y alto coinciden (el muelle pasa un pelo de largo al llegar)
+    const round = sf.filter(f => Math.abs(f[0] - f[1]) < 1);
+    const below = new Set(sf.map(f => Math.round(f[3])));
+    check("a todo el ancho: al cargar encoge a círculo en el centro de su hueco y después vuelve a ocupar el ancho", round.length > 10 && round.every(f => Math.abs(f[2] - sf[0][2]) < 1) && Math.abs(sf.at(-1)[0] - fw.form) < 1, `${round.length} fotogramas en círculo, centros ${[...new Set(round.map(f => Math.round(f[2])))]} (antes ${Math.round(sf[0][2])}), final ${Math.round(sf.at(-1)[0])}`);
+    check("a todo el ancho: mientras carga, lo de debajo no se mueve", below.size === 1, [...below].join(","));
+    await go4(v, "#/_cases/full-narrow");
+    const rowFrames = sampleFrames(v, () => {
+      const a = document.getElementById("fn-a").getBoundingClientRect(), b = document.getElementById("fn-b").getBoundingClientRect();
+      return [a.x, a.width, b.width, b.height];
+    }, 1000);
+    await v.locator("#fn-b").click();
+    const rf = (await rowFrames).filter(Boolean);
+    const neighbour = new Set(rf.map(f => `${Math.round(f[0])}/${Math.round(f[1])}`));
+    check("a todo el ancho: en una fila, el que carga queda en círculo y su vecino no se mueve", neighbour.size === 1 && rf.slice(-10).every(f => Math.abs(f[2] - f[3]) < 1.5), `vecino ${[...neighbour].join(" ")}; final ${rf.at(-1).map(Math.round)}`);
+    // si el contenedor cambia mientras carga, el hueco reservado lo sigue
+    await v.evaluate(() => (document.getElementById("fn").style.width = "500px"));
+    await sleep(300);
+    const slot = await v.evaluate(() => {
+      const a = document.getElementById("fn-a").getBoundingClientRect().width;
+      const b = document.getElementById("fn-b");
+      return [a, b.getBoundingClientRect().width + 2 * parseFloat(b.style.marginLeft || "0")];
+    });
+    check("a todo el ancho: si el contenedor cambia mientras carga, los dos huecos lo siguen", Math.abs(slot[0] - 245) < 1.5 && Math.abs(slot[1] - 245) < 1.5, slot.map(Math.round).join(" + "));
+    await v.evaluate(() => (document.getElementById("fn").style.width = "360px"));
+    await sleep(2600);
+    const nextTo = await v.evaluate(() => {
+      const a = document.getElementById("fn2-a"), b = document.getElementById("fn2-b");
+      return [a.getBoundingClientRect().width, a.querySelector(".mochi-morph__content").getBoundingClientRect().width, b.getBoundingClientRect().width];
+    });
+    check("a todo el ancho: un botón normal a su lado mide su texto y el otro ocupa el resto", Math.abs(nextTo[0] - nextTo[1]) < 0.5 && Math.abs(nextTo[0] + nextTo[2] + 10 - 360) < 1, nextTo.map(Math.round).join(", "));
+    const flexFrames = sampleFrames(v, () => {
+      const a = document.getElementById("fn3-a").getBoundingClientRect(), b = document.getElementById("fn3-b").getBoundingClientRect();
+      return [a.width, b.width, b.height];
+    }, 1000);
+    await v.locator("#fn3-b").click();
+    const ff = (await flexFrames).filter(Boolean);
+    check("a todo el ancho: estirado desde fuera con flex: 1, al cargar también encoge a círculo y el vecino no se mueve", new Set(ff.map(f => Math.round(f[0]))).size === 1 && ff.slice(-10).every(f => Math.abs(f[1] - f[2]) < 1.5), `vecino ${[...new Set(ff.map(f => Math.round(f[0])))]}; final ${ff.at(-1).map(Math.round)}`);
+    await sleep(2600);
+    await v.evaluate(() => (document.getElementById("fn").style.width = "250px"));
+    await sleep(150);
+    const tight = await v.evaluate(() => {
+      const a = document.getElementById("fn-a");
+      return [a.getBoundingClientRect().width, a.querySelector(".mochi-morph__content").getBoundingClientRect().width];
+    });
+    check("a todo el ancho: si el texto no cabe en su mitad, el botón no lo recorta", tight[0] >= tight[1] - 0.5, tight.map(Math.round).join(" ≥ "));
+    await v.evaluate(() => (document.getElementById("fn").style.width = "420px"));
+    const follow = (await sampleFrames(v, () => { const b = document.getElementById("fn-b"); return `${Math.round(b.getBoundingClientRect().width)}:${b.style.width || "css"}`; }, 300)).filter(Boolean);
+    check("a todo el ancho: si el contenedor cambia, lo sigue al momento (sin animar)", new Set(follow).size === 1 && follow[0].endsWith(":css"), [...new Set(follow)].join(" "));
+
+    // campo de varias líneas
+    await go4(v, "#/text-area");
+    const note = v.getByRole("textbox", { name: "Note" }).first();
+    const noteBox = () => note.evaluate(e => e.closest(".mochi-textarea__box").getBoundingClientRect().height);
+    const th0 = await noteBox();
+    await note.click();
+    await note.pressSequentially("one\ntwo\nthree");
+    await sleep(500);
+    const th3 = await noteBox();
+    const lifted = await note.evaluate(e => e.closest(".mochi-field").querySelector("label").style.transform);
+    const grow = sampleFrames(v, () => {
+      const bx = document.querySelector(".mochi-textarea__box");
+      return [bx.getBoundingClientRect().height, Math.round(bx.querySelector("label").getBoundingClientRect().top - bx.getBoundingClientRect().top), bx.scrollTop];
+    }, 600);
+    await v.keyboard.press("Enter");
+    await v.keyboard.type("four");
+    const gr = (await grow).filter(Boolean);
+    const gf = gr.map(f => f[0]);
+    const th4 = gf.at(-1);
+    check("campo de varias líneas: al crecer, la etiqueta y el anillo no se mueven (la caja no se desplaza)", gr.every(f => f[1] === gr[0][1] && f[2] === 0), [...new Set(gr.map(f => `${f[1]}/${f[2]}`))].join(" "));
+    // lo que sale del servidor (sin lo que escribe el componente al hidratar) mide lo mismo: las
+    // líneas separadas por saltos en todas partes; las que reparte el ancho, donde hay field-sizing
+    const ssr = await v.evaluate(() => {
+      const holder = document.createElement("div");
+      holder.style.cssText = "position:fixed;left:0;top:0;width:380px";
+      document.body.appendChild(holder);
+      const out = [...document.querySelectorAll(".mochi-textarea")].slice(0, 2).map(f => {
+        const c = f.cloneNode(true);
+        const live = f.querySelector("textarea"), ta = c.querySelector("textarea");
+        c.querySelector(".mochi-textarea__box").removeAttribute("style");
+        ta.style.height = "";
+        ta.style.overflowY = "";
+        ta.value = live.value;
+        holder.style.width = `${f.getBoundingClientRect().width}px`;
+        holder.appendChild(c);
+        const r = [Math.round(c.querySelector(".mochi-textarea__box").getBoundingClientRect().height), Math.round(f.querySelector(".mochi-textarea__box").getBoundingClientRect().height)];
+        c.remove();
+        return r;
+      });
+      holder.remove();
+      return { out, fieldSizing: CSS.supports("field-sizing", "content") };
+    });
+    check("campo de varias líneas: sin JavaScript mide lo mismo (no salta al hidratar)", ssr.out[0][0] === ssr.out[0][1] && (!ssr.fieldSizing || ssr.out[1][0] === ssr.out[1][1]), JSON.stringify(ssr));
+    check("campo de varias líneas: vacío ocupa sus 3 líneas, con 3 no crece y la etiqueta sube al enfocarlo", Math.abs(th0 - 103) < 1 && Math.abs(th3 - th0) < 0.5 && lifted.includes("scale(0.75"), `${th0} → ${th3}; ${lifted}`);
+    check("campo de varias líneas: una línea más hace crecer la caja con un muelle", Math.abs(th4 - th0 - 22) < 1 && gf.some(x => x > th0 + 2 && x < th4 - 2), `${th0} → ${th4}; ${gf.map(Math.round).join(",")}`);
+    const longNote = await v.getByRole("textbox", { name: "Long note" }).evaluate(e => [e.closest(".mochi-textarea__box").getBoundingClientRect().height, e.scrollHeight > e.clientHeight + 5, getComputedStyle(e).overflowY]);
+    check("campo de varias líneas: en su máximo de líneas deja de crecer y se desplaza por dentro", Math.abs(longNote[0] - 125) < 1 && longNote[1] && longNote[2] === "auto", JSON.stringify(longNote));
+    await note.fill("x");
+    await sleep(600);
+    check("campo de varias líneas: al borrar vuelve a su alto mínimo", Math.abs((await noteBox()) - th0) < 0.5, String(await noteBox()));
+    await v.getByRole("textbox", { name: "Long note" }).focus();
+    const nb = await box(v.locator(".mochi-textarea__box").first());
+    await v.mouse.click(nb.x + nb.width - 30, nb.y + 8);
+    await sleep(100);
+    check("campo de varias líneas: pulsar en el margen de arriba lleva al texto", await note.evaluate(e => document.activeElement === e));
+    const reason = v.getByRole("textbox", { name: "Reason" });
+    const reasonMsg = await reason.evaluate(e => document.getElementById(e.getAttribute("aria-describedby"))?.textContent);
+    check("campo de varias líneas: con error queda marcado y su mensaje enlazado", (await reason.getAttribute("aria-invalid")) === "true" && reasonMsg === "Tell the designer what to change", reasonMsg);
+
+    // botones que se marcan
+    await go4(v, "#/toggle-group");
+    const wrong = v.getByRole("button", { name: "Wrong data" });
+    const tw0 = (await box(wrong)).width;
+    await wrong.click();
+    await sleep(700);
+    const tw1 = (await box(wrong)).width;
+    check("botones que se marcan: al pulsarlo queda marcado, se dibuja el check y se ensancha", (await wrong.getAttribute("aria-pressed")) === "true" && (await wrong.locator(".mochi-checkmark").count()) === 1 && tw1 > tw0 + 10, `${tw0} → ${tw1}`);
+    await wrong.click();
+    await sleep(700);
+    check("botones que se marcan: al pulsarlo otra vez se desmarca y vuelve a su ancho", (await wrong.getAttribute("aria-pressed")) === "false" && Math.abs((await box(wrong)).width - tw0) < 0.5);
+    const faces = v.getByRole("button", { name: "Faces" });
+    await faces.focus();
+    await v.keyboard.press("Space");
+    await v.keyboard.press(TAB);
+    const afterTab = await focusedName(v);
+    await v.keyboard.press("Enter");
+    await sleep(100);
+    check("botones que se marcan: con el teclado, Espacio desmarca, Tab pasa al siguiente e Intro marca", (await faces.getAttribute("aria-pressed")) === "false" && afterTab === "Colours" && (await v.getByRole("button", { name: "Colours" }).getAttribute("aria-pressed")) === "true", afterTab);
+    check("botones que se marcan: uno desactivado no se puede pulsar", await v.getByRole("button", { name: "Archived" }).isDisabled());
+    check("botones que se marcan: el grupo se nombra con su título", (await v.getByRole("group", { name: "What needs changing?" }).count()) === 1);
+    await v.getByRole("button", { name: "Signings" }).click();
+    await v.getByRole("button", { name: "Send", exact: true }).click();
+    await sleep(200);
+    const sentOut = await v.getByTestId("toggle-form-out").textContent();
+    await v.getByRole("button", { name: "Reset", exact: true }).click();
+    await sleep(300);
+    check("botones que se marcan: en un formulario viaja cada uno marcado y al reiniciar vuelven", sentOut === "Sent: match, signings" && (await v.getByRole("button", { name: "Signings" }).getAttribute("aria-pressed")) === "false" && (await v.getByRole("button", { name: "Match day" }).getAttribute("aria-pressed")) === "true", sentOut);
+    await v.evaluate(() => (document.documentElement.dataset.theme = "dark"));
+    await sleep(100);
+    const darkBg = await v.evaluate(() => ["true", "false"].map(p => `${p}:${getComputedStyle(document.querySelector(`.mochi-toggle[aria-pressed="${p}"]`)).backgroundColor}`).join(" "));
+    check("botones que se marcan: en oscuro, lo marcado va en claro (se distingue de lo que no)", darkBg === "true:rgb(244, 242, 238) false:rgb(27, 27, 26)", darkBg);
+    await v.evaluate(() => (document.documentElement.dataset.theme = "light"));
+    await go4(v, "#/_cases/new-forms");
+    const nfd = () => v.evaluate(() => [...new FormData(document.getElementById("nf")).entries()].map(e => e.join("=")).join("&"));
+    const n0 = await nfd();
+    await v.locator("#nta").fill("second");
+    await v.getByRole("button", { name: "Faces" }).click();
+    await v.getByRole("button", { name: "Data" }).click();
+    const n1 = await nfd();
+    await v.locator("#nreset").click();
+    await sleep(500);
+    const n2 = await nfd();
+    check("formulario: el campo de varias líneas y los botones que se marcan viajan (lo desactivado no) y al reiniciar vuelven", n0 === "note=first&reasons=a" && n1 === "note=second&reasons=b" && n2 === n0 && (await v.locator("#nta").inputValue()) === "first", `${n0} → ${n1} → ${n2}`);
+
+    // etiqueta de estado
+    await go4(v, "#/badge");
+    const live = v.getByTestId("badge-live");
+    const badgeFrames = sampleFrames(v, () => getComputedStyle(document.querySelector('[data-testid="badge-live"] .mochi-morph__reveal')).display, 700);
+    await v.getByRole("button", { name: "Next state" }).click();
+    const bfr = await badgeFrames;
+    await sleep(300);
+    check("etiqueta: al cambiar de estado cambia el texto y el tono nuevo crece desde el centro", (await live.textContent()) === "Changes" && (await live.getAttribute("data-tone")) === "danger" && bfr.includes("block") && (await box(live)).height === 24, bfr.join(","));
+
+    // avatar
+    await go4(v, "#/avatar");
+    const avs = await v.evaluate(() => [...document.querySelectorAll(".mochi-avatar")].map(a => `${a.getAttribute("aria-label") ?? "-"}:${a.dataset.state}:${getComputedStyle(a.querySelector(".mochi-avatar__initials")).visibility}`));
+    check("avatar: con foto se ve la foto; sin foto o si falla, las iniciales", ["Ada Lovelace:loaded:hidden", "Linus Torvalds:error:visible", "Margaret Hamilton:error:visible"].every(x => avs.includes(x)), avs.join(" "));
+    const lateFrames = sampleFrames(v, () => { const a = document.querySelector('[data-testid="avatar-late"]'); const i = a.querySelector("img"); return `${a.dataset.state}:${i ? (+getComputedStyle(i).opacity).toFixed(2) : "-"}`; }, 1600);
+    await v.getByRole("button", { name: "Load photo" }).click();
+    const lf = (await lateFrames).filter(Boolean);
+    const fading = lf.some(x => x.startsWith("loaded:") && +x.split(":")[1] > 0.05 && +x.split(":")[1] < 0.95);
+    check("avatar: la foto que llega tarde sustituye a las iniciales, con un fundido si tuvo que esperar", lf.at(-1) === "loaded:1.00" && (!lf.some(x => x.startsWith("loading")) || fading), [...new Set(lf)].join(" "));
+    const deco = await v.evaluate(() => [...document.querySelectorAll(".votes .mochi-avatar")].every(a => a.getAttribute("aria-hidden") === "true" && !a.hasAttribute("role")));
+    check("avatar: con el nombre escrito al lado (alt vacío) es decorativo", deco);
+
+    // la ventana de revisión: motivos, nota y dos botones a todo el ancho
+    await go4(v, "#/text-area");
+    await focusClick(v.getByRole("button", { name: "Request changes" }));
+    await sleep(900);
+    const dlg = v.getByRole("dialog");
+    const acts = await dlg.locator(".full-demo__row .mochi-morph").evaluateAll(els => els.map(e => e.getBoundingClientRect().width));
+    await dlg.getByRole("button", { name: "Send", exact: true }).click();
+    await sleep(500);
+    const warned = await dlg.getByText("Choose a reason or write a note").count();
+    await dlg.getByRole("button", { name: "Faces" }).click();
+    await dlg.getByRole("button", { name: "Send", exact: true }).click();
+    await sleep(2000);
+    check("ventana de revisión: los dos botones a todo el ancho se reparten la fila", acts.length === 2 && Math.abs(acts[0] - acts[1]) < 1 && acts[0] > 100, acts.join(","));
+    check("ventana de revisión: sin motivo ni nota avisa; con un motivo envía y se cierra", warned >= 1 && (await v.getByRole("dialog").count()) === 0 && (await v.getByText("Changes requested").count()) >= 1, `aviso ${warned}`);
+    await v.close();
+
+    if (CHROMIUM) {
+      const fc4 = await open({ forcedColors: "active" });
+      await go4(fc4, "#/toggle-group");
+      const fca = await fc4.evaluate(() => [...document.querySelectorAll('.mochi-toggle[aria-pressed="true"]')].map(e => getComputedStyle(e).forcedColorAdjust).join(","));
+      check("alto contraste: los botones marcados van en los colores de resaltado del sistema", fca.length > 0 && fca.split(",").every(x => x === "none"), fca);
+      await fc4.close();
+    }
+
+    // modo desarrollo: a todo el ancho no se anima al cargar
+    const dv4 = await open();
+    await dv4.addInitScript(() => {
+      const w = (window.__fw = []);
+      const t0 = performance.now();
+      const tick = () => {
+        const el = document.querySelector(".full-demo > button.mochi-morph");
+        if (el) w.push(el.style.width || "css");
+        if (performance.now() - t0 < 1200) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    await dv4.goto(DEV_URL + "#/button");
+    await sleep(1400);
+    const fws = [...new Set(await dv4.evaluate(() => window.__fw))];
+    check("desarrollo: un botón a todo el ancho no se anima al cargar", fws.length === 1 && fws[0] === "css", fws.join(","));
+    await dv4.goto(DEV_URL + "#/text-area");
+    await sleep(800);
+    const devTa = await dv4.evaluate(() => document.querySelector(".mochi-textarea__box").getBoundingClientRect().height);
+    check("desarrollo: el campo de varias líneas sale con su alto", Math.abs(devTa - 103) < 1, String(devTa));
+    await dv4.close();
+  }
+
   check("sin errores en la consola", errors.length === 0, errors.join(" | "));
 } catch (e) {
   check("la prueba terminó sin excepciones", false, e.stack);

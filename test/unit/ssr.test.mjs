@@ -47,6 +47,12 @@ const cases = {
   Popover: h(M.Popover, { label: "Filters", content: "Inside" }, h(M.Button, null, "Filters")),
   Drawer: h(M.Drawer, { open: true, onOpenChange() {}, title: "Menu" }, "Links"),
   ReorderList: h(M.ReorderList, { items: ["a", "b"], getKey: x => x, getLabel: x => x, onReorder() {}, renderItem: (x, { handle }) => h("div", null, handle, x) }),
+  "Button a todo el ancho": h(M.Button, { fullWidth: true }, "Save"),
+  "LinkButton a todo el ancho": h(M.LinkButton, { href: "/", fullWidth: true }, "Home"),
+  TextArea: h(M.TextArea, { label: "Note", defaultValue: "Hello", description: "Optional", maxLength: 1000 }),
+  Badge: h(M.Badge, { variant: "accent" }, "Approved"),
+  ToggleGroup: h(M.ToggleGroup, { label: "Reasons", name: "r", defaultValue: ["b"], options: [{ value: "a", label: "A" }, { value: "b", label: "B" }] }),
+  Avatar: h(M.Avatar, { name: "Ada Lovelace", src: "/ada.jpg" }),
 };
 
 for (const [name, el] of Object.entries(cases)) {
@@ -247,4 +253,68 @@ test("cada icono se crea con una llamada marcada como pura (los que no se usan s
   const lines = readFileSync(new URL("../../dist/icons/index.js", import.meta.url), "utf8").split("\n").filter(l => /^export const \w+Icon = /.test(l));
   assert.ok(lines.length >= 26);
   for (const l of lines) assert.match(l, /= \/\* @__PURE__ \*\/ make\(/);
+});
+
+test("SSR: a todo el ancho, el botón y el enlace lo marcan ya en el HTML (el CSS los estira antes de JavaScript)", () => {
+  for (const el of [h(M.Button, { fullWidth: true }, "Save"), h(M.LinkButton, { href: "/", fullWidth: true }, "Home")]) {
+    const html = renderToString(el);
+    assert.match(html, /data-full-width="true"/);
+    assert.doesNotMatch(html, /style="[^"]*width:/);
+  }
+  // con iconOnly no se estira
+  assert.doesNotMatch(renderToString(h(M.Button, { fullWidth: true, iconOnly: true, "aria-label": "Add" }, "+")), /data-full-width/);
+});
+
+test("SSR: TextArea es un <textarea> con su etiqueta, sus líneas mínimas y su mensaje enlazado", () => {
+  const html = renderToString(h(M.TextArea, { label: "Note", defaultValue: "Hi", minRows: 4, description: "Optional", maxLength: 1000 }));
+  const id = html.match(/<textarea[^>]* id="([^"]+)"/)?.[1];
+  assert.ok(id);
+  assert.match(html, new RegExp(`<label[^>]* for="${id}"[^>]*>Note</label>`));
+  assert.match(html, /<textarea[^>]* rows="4"/);
+  assert.match(html, /<textarea[^>]* maxLength="1000"/);
+  assert.match(html, />Hi<\/textarea>/);
+  const desc = html.match(/aria-describedby="([^"]+)"/)?.[1];
+  assert.match(html, new RegExp(`id="${desc}"[^>]*>.*Optional`));
+  // con error, marcado
+  assert.match(renderToString(h(M.TextArea, { label: "Note", error: "Required" })), /aria-invalid="true"/);
+  // con más líneas que el mínimo, sale ya con ellas (hasta el máximo) y con sus límites de alto:
+  // no salta al hidratar
+  const tall = renderToString(h(M.TextArea, { label: "Note", defaultValue: "a\nb\nc\nd\ne", minRows: 3, maxRows: 4 }));
+  assert.match(tall, /<textarea[^>]* rows="4"/);
+  assert.match(tall, /style="min-height:3lh;max-height:4lh"/);
+});
+
+test("SSR: ToggleGroup es un grupo de botones con aria-pressed y viaja lo marcado (no lo desactivado)", () => {
+  const html = renderToString(
+    h(M.ToggleGroup, {
+      label: "Reasons",
+      name: "r",
+      defaultValue: ["a", "c"],
+      options: [{ value: "a", label: "Data" }, { value: "b", label: "Faces" }, { value: "c", label: "Colours", disabled: true }],
+    }),
+  );
+  assert.match(html, /role="group"[^>]* aria-labelledby="[^"]+"/);
+  assert.equal(html.match(/aria-pressed="true"/g)?.length, 2);
+  assert.equal(html.match(/aria-pressed="false"/g)?.length, 1);
+  assert.deepEqual([...html.matchAll(/<input type="hidden" name="r" value="([^"]+)"/g)].map(m => m[1]), ["a"]);
+});
+
+test("SSR: Badge es texto en una píldora de 24 px, sin papel interactivo", () => {
+  const html = renderToString(h(M.Badge, { variant: "danger" }, "Changes"));
+  assert.match(html, /^<span[^>]* class="mochi-morph mochi-badge"/);
+  assert.match(html, /data-tone="danger"/);
+  assert.match(html, /height:24px/);
+  assert.doesNotMatch(html, /role=|tabindex/i);
+});
+
+test("SSR: Avatar se nombra con la persona y enseña sus iniciales; decorativo con alt vacío", () => {
+  const html = renderToString(h(M.Avatar, { name: "Ada  King Lovelace", src: "/ada.jpg" }));
+  assert.match(html, /role="img"[^>]* aria-label="Ada  King Lovelace"/);
+  assert.match(html, /aria-hidden="true">AL</);
+  assert.match(html, /<img[^>]* src="\/ada.jpg"[^>]* alt=""/);
+  assert.match(renderToString(h(M.Avatar, { name: "álvaro" })), />Á</);
+  assert.match(renderToString(h(M.Avatar, { name: "Linus", size: "lg" })), /data-state="error"/);
+  const deco = renderToString(h(M.Avatar, { name: "Ada Lovelace", alt: "" }));
+  assert.match(deco, /aria-hidden="true"/);
+  assert.doesNotMatch(deco, /role="img"|aria-label/);
 });

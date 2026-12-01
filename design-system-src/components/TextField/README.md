@@ -4,7 +4,7 @@ Campo de texto en píldora con la etiqueta dentro: sube y se encoge al enfocar o
 
 ## Cuándo usarlo
 
-Para cualquier dato de una línea: nombre, correo, contraseña, búsqueda. Para varias líneas hará falta otro componente.
+Para cualquier dato de una línea: nombre, correo, contraseña, búsqueda. Para varias líneas (una nota, un comentario), `TextArea`.
 
 ## Qué pones tú
 

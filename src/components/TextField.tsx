@@ -18,10 +18,10 @@ import {
 import { useSprings } from "../motion/useSprings.js";
 import { springs } from "../tokens.js";
 import { useControllable } from "../internal/useControllable.js";
-import { markSizing, useElementSize } from "../internal/useElementSize.js";
+import { FieldMessage, hasFieldMessage } from "../internal/fieldMessage.js";
 import { mergeRefs } from "../internal/refs.js";
 import { cx } from "../internal/cx.js";
-import { AlertIcon, EyeIcon, EyeOffIcon } from "../icons/index.js";
+import { EyeIcon, EyeOffIcon } from "../icons/index.js";
 import { CheckMark } from "./Button.js";
 import { Swap } from "./Swap.js";
 
@@ -88,8 +88,6 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
   const input = useRef<HTMLInputElement>(null);
 
   const invalid = error !== undefined && error !== null && error !== false;
-  const showsError = invalid && error !== true;
-  const message = showsError ? error : description;
   const password = type === "password";
   const floated = focused || text !== "" || autofilled;
 
@@ -102,27 +100,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
   });
 
   // la fila del mensaje crece o se recoge con la forma; el texto entra con desenfoque
-  const [msgInner, setMsgInner] = useState<HTMLDivElement | null>(null);
-  const msgSize = useElementSize(msgInner);
-  const msgBox = useRef<HTMLDivElement>(null);
-  const hasMessage = message !== undefined && message !== null && message !== false && message !== "";
-  // la primera medida se coloca sin animar, y hasta entonces no se escribe el alto: un mensaje
-  // que ya venía en el HTML del servidor se queda como está en vez de recogerse y volver a crecer
-  const msgMeasured = useRef(false);
-  useSprings(
-    { h: msgSize?.height ?? 0 },
-    springs.morph,
-    ({ h }) => {
-      const box = msgBox.current;
-      if (!box || !msgSize) return;
-      box.style.height = `${Math.max(0, h).toFixed(2)}px`;
-      markSizing(box, Math.abs(h - msgSize.height) >= 0.5);
-    },
-    { immediate: msgSize !== null && !msgMeasured.current },
-  );
-  useEffect(() => {
-    if (msgSize) msgMeasured.current = true;
-  });
+  const hasMessage = hasFieldMessage(description, error);
 
   // como un campo nativo: al reiniciar su formulario vuelve a como empezó
   const startText = useRef(text);
@@ -135,7 +113,6 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
     form.addEventListener("reset", onReset);
     return () => form.removeEventListener("reset", onReset);
   }, []);
-  const msgKey = !hasMessage ? "none" : showsError ? `e:${typeof error === "string" ? error : "node"}` : `d:${typeof description === "string" ? description : "node"}`;
 
   const trailing = (password ? 40 : 0) + (valid ? 30 : 0);
   return (
@@ -214,20 +191,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
           </button>
         ) : null}
       </div>
-      <div ref={msgBox} className="mochi-field__msg" style={{ height: msgSize?.height ?? (hasMessage ? undefined : 0) }}>
-        <div ref={setMsgInner} className="mochi-field__msginner" id={msgId} aria-live="polite">
-          <Swap id={msgKey}>
-            {hasMessage ? (
-              <span className="mochi-field__msgtext" data-kind={showsError ? "error" : "hint"}>
-                {showsError ? <AlertIcon size={16} /> : null}
-                <span>{message}</span>
-              </span>
-            ) : (
-              <span />
-            )}
-          </Swap>
-        </div>
-      </div>
+      <FieldMessage id={msgId} description={description} error={error} />
     </div>
   );
 });

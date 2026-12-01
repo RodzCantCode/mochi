@@ -19,7 +19,7 @@ const OUT = "design-system/project";
 const SRC = "design-system-src";
 const NAMESPACE = "Mochi";
 // orden de las fichas en el sistema
-const CARDS = ["Button", "Menu", "Switch", "Checkbox", "SegmentedControl", "Slider", "TextField", "Select", "MediaPlayer", "ChartCard", "Accordion", "Tabs", "ReorderList", "Progress", "Skeleton", "Dialog", "Drawer", "Popover", "Tooltip", "CommandPalette", "Toast", "MorphBox", "Motion"];
+const CARDS = ["Button", "Menu", "Switch", "Checkbox", "ToggleGroup", "SegmentedControl", "Slider", "TextField", "TextArea", "Select", "MediaPlayer", "ChartCard", "Avatar", "Accordion", "Tabs", "ReorderList", "Progress", "Skeleton", "Badge", "Dialog", "Drawer", "Popover", "Tooltip", "CommandPalette", "Toast", "MorphBox", "Motion"];
 const pkg = JSON.parse(readFileSync("package.json", "utf8"));
 
 rmSync(OUT, { recursive: true, force: true });

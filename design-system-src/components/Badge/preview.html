@@ -1,0 +1,32 @@
+<!-- @dsCard group="Estado" height=150 subtitle="tonos; la de abajo cambia de estado sola" -->
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Badge</title>
+<style>
+  html, body { margin: 0; height: 100%; background: var(--mochi-canvas); }
+  #root { min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px; font: var(--mochi-text-body); color: var(--mochi-on-canvas); }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+  var M = window.Mochi, h = React.createElement, useState = React.useState, useEffect = React.useEffect;
+  var STATES = [["Pending", "surface"], ["Changes", "danger"], ["Approved", "accent"]];
+  function Demo() {
+    var s = useState(0), i = s[0], setI = s[1];
+    useEffect(function () {
+      var t = setInterval(function () { setI(function (x) { return (x + 1) % STATES.length; }); }, 1400);
+      return function () { clearInterval(t); };
+    }, []);
+    return h(React.Fragment, null,
+      h("div", { className: "row" },
+        h(M.Badge, null, "Pending"), h(M.Badge, { variant: "danger" }, "Changes"), h(M.Badge, { variant: "accent" }, "Approved"), h(M.Badge, { variant: "solid" }, "Draft")),
+      h(M.Badge, { variant: STATES[i][1] }, STATES[i][0]));
+  }
+  ReactDOM.createRoot(document.getElementById("root")).render(h(Demo));
+</script>
+</body>
+</html>

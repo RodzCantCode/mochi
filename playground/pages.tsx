@@ -3,7 +3,15 @@ import type { ReactNode } from "react";
 import { MorphBox, SearchIcon, Swap, TextField } from "../src/index.js";
 import { useState } from "react";
 import {
+  AvatarDemo,
+  BadgeDemo,
+  ReviewDialogDemo,
+  TextAreaDemo,
+  ToggleFormDemo,
+  ToggleGroupDemo,
+  VotesDemo,
   ButtonDemo,
+  FullWidthDemo,
   LinkButtonDemo,
   ChartDemo,
   CheckboxDemo,
@@ -104,6 +112,7 @@ export const PAGES: Page[] = [
     sections: [
       { title: "Estados", hint: "Pulsa «Get started» o «Save»: cargan, terminan y vuelven.", render: () => <ButtonDemo /> },
       { title: "Enlaces", hint: "LinkButton lleva a otra página: la misma forma, pero es un enlace (se abre en otra pestaña, se sigue con Enter).", render: () => <LinkButtonDemo /> },
+      { title: "A todo el ancho", hint: "fullWidth: los dos de arriba se reparten la fila. Pulsa «Save»: encoge a círculo sin mover nada y vuelve a ocupar el ancho. Prueba a estrechar la ventana.", render: () => <FullWidthDemo /> },
     ],
   },
   {
@@ -185,6 +194,32 @@ export const PAGES: Page[] = [
     sections: [
       { title: "Formulario", hint: "Escribe un correo a medias y sal del campo, o envía vacío: el error aparece y el foco va al primer campo mal.", render: () => <SignUpDemo /> },
       { title: "Estados", hint: "Relleno, con icono, correcto, con error y desactivado.", render: () => <FieldStates /> },
+    ],
+  },
+  {
+    id: "text-area",
+    name: "Text area",
+    group: "Controles",
+    isNew: true,
+    summary: "El campo de texto de varias líneas: la misma etiqueta que sube, anillo y mensaje que TextField. Crece con el texto, con un muelle, hasta un máximo de líneas; a partir de ahí se desplaza por dentro.",
+    imports: "TextArea",
+    overview: () => <TextAreaDemo />,
+    sections: [
+      { title: "Estados", hint: "Escribe varias líneas en «Note»: la caja crece con cada una. «Long note» llega a su máximo (4 líneas) y se desplaza.", render: () => <TextAreaDemo /> },
+      { title: "En una ventana", hint: "Lo que pide revisar un diseño: motivos, nota y dos botones a todo el ancho. Envía sin nada para ver el error.", render: () => <ReviewDialogDemo /> },
+    ],
+  },
+  {
+    id: "toggle-group",
+    name: "Toggle group",
+    group: "Controles",
+    isNew: true,
+    summary: "Botones que se marcan y desmarcan, con selección múltiple: al marcarlo, el tono marcado (negro en claro, blanco en oscuro) crece desde el centro y el check se dibuja delante del texto.",
+    imports: "ToggleGroup",
+    overview: () => <ToggleGroupDemo />,
+    sections: [
+      { title: "Motivos y filtros", hint: "Marca y desmarca: ninguno, uno o varios. Cada botón es un Tab; Espacio o Intro lo marca.", render: () => <ToggleGroupDemo /> },
+      { title: "Formulario", hint: "«Send» enseña lo que viajaría; «Reset» los devuelve a como empezaron.", render: () => <ToggleFormDemo /> },
     ],
   },
   {
@@ -290,6 +325,19 @@ export const PAGES: Page[] = [
     ],
   },
   {
+    id: "avatar",
+    name: "Avatar",
+    group: "Contenido",
+    isNew: true,
+    summary: "La foto de una persona en un círculo, en tres tamaños. Sin foto, o si no carga, sus iniciales; la foto que tarda entra con un fundido.",
+    imports: "Avatar",
+    overview: () => <AvatarDemo />,
+    sections: [
+      { title: "Tamaños y reserva", hint: "Arriba con foto; abajo sin foto y con una que falla. «Load photo» la trae con retraso: entra con un fundido.", render: () => <AvatarDemo /> },
+      { title: "Quién ha votado", hint: "Con el nombre escrito al lado, el avatar es decorativo (alt=\"\"): el lector de pantalla no lo repite.", render: () => <VotesDemo /> },
+    ],
+  },
+  {
     id: "tabs",
     name: "Tabs",
     group: "Contenido",
@@ -311,6 +359,16 @@ export const PAGES: Page[] = [
       { title: "Subida", hint: "Pulsa «Upload»: primero prepara (sin valor), luego avanza y el anillo acaba en check.", render: () => <UploadDemo /> },
       { title: "Estados", hint: "Indeterminado, con valor propio y terminado, en los dos tamaños.", render: () => <ProgressStatesDemo /> },
     ],
+  },
+  {
+    id: "badge",
+    name: "Badge",
+    group: "Estado",
+    isNew: true,
+    summary: "Etiqueta de estado pequeña, que no se pulsa, con los tonos de Button. Si cambia de estado, cambia de ancho y el tono nuevo crece desde el centro.",
+    imports: "Badge",
+    overview: () => <BadgeDemo />,
+    sections: [{ title: "Tonos y cambio", hint: "«Next state» pasa por pendiente, cambios y aprobado.", render: () => <BadgeDemo /> }],
   },
   {
     id: "skeleton",

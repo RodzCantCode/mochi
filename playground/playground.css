@@ -134,6 +134,14 @@ a { color: inherit; }
 .stage.col { flex-direction: column; }
 .stage.form { align-items: stretch; width: 100%; max-width: 380px; margin: 0 auto; gap: 12px; }
 .stage.form > button { align-self: center; margin-top: 6px; }
+.stage.form.full-demo > button { align-self: stretch; margin-top: 0; }
+.full-demo__row { display: flex; gap: 10px; }
+.full-demo__row { width: 100%; }
+.stack { display: flex; flex-direction: column; gap: 20px; }
+.votes { width: 100%; max-width: 380px; margin: 0 auto; padding: 6px 16px; list-style: none; border-radius: var(--mochi-radius-lg); background: var(--mochi-surface); box-shadow: var(--mochi-shadow-surface); }
+.votes__row { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+.votes__row + .votes__row { border-top: 1px solid var(--mochi-surface-border); }
+.votes__name { flex: 1; min-width: 0; font: var(--mochi-text-body); color: var(--mochi-on-surface); }
 .row { display: flex; align-items: center; gap: 12px; }
 .row label { color: var(--mochi-on-canvas); }
 .hint { font: var(--mochi-text-label); color: var(--mochi-on-canvas-muted); }
