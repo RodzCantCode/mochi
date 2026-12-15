@@ -164,6 +164,10 @@ La fuente única es `tokens/tokens.json` (colores de los dos temas, tipografía,
 
 Para cambiar un valor: edita el JSON y ejecuta `npm run build`. No edites `src/tokens.ts` ni `src/styles/tokens.css`, que se generan.
 
+Los radios de lo que va dentro de otra forma y llega a su esquina (el resaltado de la opción activa, la carátula del reproductor) no llevan valor en el JSON: llevan `nest`, con el radio de fuera, la separación y, si hace falta, el radio propio, y `scripts/nested-radius.mjs` los calcula con la regla de «Esquinas anidadas» de la guía (`design-system-src/README.md`). Salen como cualquier otro radio (`--mochi-radius-row`, `radius["radius-row"]`, y ya calculados en `mochi-ui/tokens.json`). `npm test` comprueba la cuenta y `npm run test:e2e` mide en el sitio de pruebas cada forma de Mochi que llega a la esquina de otra: un componente nuevo que no la cumpla falla ahí.
+
+Dentro de una ventana, un panel o una tarjeta, los botones y las pestañas de Mochi no son píldoras: toman el radio anidado que el contenedor fija con la variable CSS `--mochi-nested-radius`. Las de Mochi ya la fijan; en una tarjeta de tu proyecto, ponla tú, con un token (`--mochi-radius-xl-control` en una tarjeta de `radius-xl` con 16 a 40 px de relleno, `--mochi-radius-lg-control` en una de `radius-lg` con 11 a 27) o con la cuenta en CSS: `--mochi-nested-radius: max(28px - 20px, 28px / 2)` para una tarjeta de radio 28 con relleno 20.
+
 ## Movimiento
 
 `mochi-ui/motion` expone el motor: `Spring` (un valor que se puede redirigir a mitad de camino sin saltos de posición ni de velocidad), `useSprings` (anima valores escribiendo directamente en el DOM, sin volver a renderizar), `rubberBand` y los muelles con nombre (`springs.morph`, `springs.lead`…). Reglas de uso:

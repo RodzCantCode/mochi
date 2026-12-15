@@ -10,7 +10,7 @@ Para construir estados propios con el mismo comportamiento que los componentes (
 
 - `contentKey`: la identidad del contenido. Cuando cambia, el contenido anterior sale y el nuevo entra; si no cambia, el contenido se actualiza sin animación.
 - `tone`: `"solid"`, `"surface"`, `"accent"` o `"danger"`.
-- `radius`: px o `"pill"` (media altura).
+- `radius`: px o `"pill"` (media altura). Si un contenedor fija `--mochi-nested-radius` (ventanas, paneles y tarjetas de Mochi lo hacen), la forma no pasa de ese radio.
 - `width` / `height` fijos si los quieres; si no, los del contenido más `padding`.
 - `as` (`"button"` para acciones) y `pressScale` si debe hundirse al pulsar.
 - `holdSpace`: mientras `width` venga fijado, la forma encoge dentro del hueco que ocupaba con su contenido y lo de al lado no se mueve (así carga `Button`). Usa los márgenes laterales de la forma.

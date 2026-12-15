@@ -54,7 +54,10 @@
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: 9999px;
+  /* píldora, salvo dentro de una ventana, un panel o una tarjeta, que fija con
+     --mochi-nested-radius el radio anidado que le toca (con JavaScript lo escribe el muelle, con
+     el mismo tope) */
+  border-radius: min(9999px, var(--mochi-nested-radius, 9999px));
   font: var(--mochi-text-body);
   letter-spacing: -0.01em;
   vertical-align: middle;
@@ -389,11 +392,14 @@ button.mochi-morph[aria-disabled="true"] { cursor: default; }
 /* ---------------------------------------------------------------- pestañas */
 
 .mochi-seg {
+  /* píldora, o el radio anidado de la ventana o tarjeta que la contiene; lo de dentro (pestañas e
+     indicador, a 4 px) es concéntrico con ella */
+  --mochi-seg-radius: min(9999px, var(--mochi-nested-radius, 9999px));
   position: relative;
   display: flex;
   height: 44px;
   padding: 4px;
-  border-radius: 9999px;
+  border-radius: var(--mochi-seg-radius);
   background: var(--mochi-solid);
   box-shadow: inset 0 0 0 1px var(--mochi-solid-border), var(--mochi-shadow-surface);
   font: 530 15px/20px var(--mochi-font-sans);
@@ -414,7 +420,7 @@ button.mochi-morph[aria-disabled="true"] { cursor: default; }
   padding: 0 14px;
   margin: 0;
   border: 0;
-  border-radius: 9999px;
+  border-radius: calc(var(--mochi-seg-radius) - 4px);
   background: transparent;
   color: var(--mochi-on-solid-muted);
   font: inherit;
@@ -433,7 +439,7 @@ button.mochi-morph[aria-disabled="true"] { cursor: default; }
   left: 0;
   top: 4px;
   bottom: 4px;
-  border-radius: 9999px;
+  border-radius: calc(var(--mochi-seg-radius) - 4px);
   background: var(--mochi-thumb);
   box-shadow: var(--mochi-shadow-thumb);
   visibility: hidden;
@@ -921,6 +927,7 @@ button.mochi-morph[aria-disabled="true"] { cursor: default; }
   color: var(--mochi-on-surface);
 }
 .mochi-accordion[data-variant="card"] {
+  --mochi-nested-radius: var(--mochi-radius-lg-control);
   overflow: hidden;
   border-radius: var(--mochi-radius-lg);
   background: var(--mochi-surface);
@@ -975,6 +982,16 @@ button.mochi-morph[aria-disabled="true"] { cursor: default; }
   .mochi-accordion[data-variant="plain"] .mochi-accordion__trigger:hover { background: transparent; }
 }
 .mochi-accordion__trigger:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px var(--mochi-focus-ring); }
+/* en la tarjeta, el primer botón y el último (cerrado) llegan a sus esquinas: a distancia 0 llevan
+   su mismo radio, y el anillo de foco las sigue en vez de quedar cortado por ellas */
+.mochi-accordion[data-variant="card"] > .mochi-accordion__item:first-child .mochi-accordion__trigger {
+  border-top-left-radius: var(--mochi-radius-lg);
+  border-top-right-radius: var(--mochi-radius-lg);
+}
+.mochi-accordion[data-variant="card"] > .mochi-accordion__item:last-child .mochi-accordion__trigger[aria-expanded="false"] {
+  border-bottom-left-radius: var(--mochi-radius-lg);
+  border-bottom-right-radius: var(--mochi-radius-lg);
+}
 .mochi-accordion[data-variant="plain"] .mochi-accordion__trigger:focus-visible { border-radius: var(--mochi-radius-sm); }
 .mochi-accordion__trigger:disabled { opacity: 0.45; cursor: default; }
 .mochi-accordion__icon { display: grid; place-items: center; flex: none; color: var(--mochi-on-surface-muted); }
@@ -1138,7 +1155,7 @@ button.mochi-morph[aria-disabled="true"] { cursor: default; }
   -webkit-tap-highlight-color: transparent;
 }
 .mochi-player__toggle[data-area="all"] { inset: 0; border-radius: inherit; }
-.mochi-player__toggle[data-area="header"] { left: 12px; top: 12px; height: 80px; border-radius: 16px; }
+.mochi-player__toggle[data-area="header"] { left: 12px; top: 12px; height: 80px; border-radius: var(--mochi-radius-player-header); }
 .mochi-player__toggle:focus-visible {
   outline: 2px solid var(--mochi-focus-ring);
   outline-offset: -3px;
@@ -1237,6 +1254,7 @@ button.mochi-morph[aria-disabled="true"] { cursor: default; }
 /* ---------------------------------------------------------------- tarjeta y gráfica */
 
 .mochi-card {
+  --mochi-nested-radius: var(--mochi-radius-xl-control);
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -1360,10 +1378,12 @@ button.mochi-morph[aria-disabled="true"] { cursor: default; }
   letter-spacing: inherit;
 }
 .mochi-cmdk__input input::placeholder { color: var(--mochi-on-surface-muted); opacity: 1; }
-.mochi-cmdk__esc {
+/* con más peso que .mochi-kbd, que va después y le quitaría el marco; llega a la esquina de la
+   paleta, así que lleva su radio anidado (le sale una píldora) */
+.mochi-kbd.mochi-cmdk__esc {
   padding: 2px 6px 3px;
   border: 1px solid var(--mochi-surface-border-strong);
-  border-radius: var(--mochi-radius-xs);
+  border-radius: var(--mochi-radius-lg-control);
   font: 540 11px/14px var(--mochi-font-sans);
   color: var(--mochi-on-surface-muted);
 }
@@ -1382,7 +1402,7 @@ button.mochi-morph[aria-disabled="true"] { cursor: default; }
   right: 8px;
   top: 0;
   height: 40px;
-  border-radius: var(--mochi-radius-sm);
+  border-radius: var(--mochi-radius-row);
   background: var(--mochi-accent);
 }
 .mochi-cmdk__row {
@@ -1557,6 +1577,12 @@ button.mochi-morph[aria-disabled="true"] { cursor: default; }
     --mochi-on-solid: var(--mochi-on-fill);
   }
 }
+/* esquinas anidadas: dentro de la ventana, la hoja, el panel lateral y el panel flotante, los
+   botones y las pestañas no son píldoras, llevan el radio anidado (ver «Esquinas anidadas» en la
+   guía). Solo el contenido: la copia del botón que crece al abrir conserva su forma */
+.mochi-dialog__content,
+.mochi-drawer__content { --mochi-nested-radius: var(--mochi-radius-xl-control); }
+.mochi-popover__content { --mochi-nested-radius: var(--mochi-radius-lg-control); }
 /* dentro de la ventana, lo que sería superficie blanca va en el tono del lienzo, con su texto
    atenuado (el de la superficie no llega a 4,5:1 sobre el lienzo claro) */
 .mochi-dialog__body .mochi-field__box { background: var(--mochi-canvas); box-shadow: none; --mochi-on-surface-muted: var(--mochi-on-canvas-muted); }
@@ -1616,7 +1642,7 @@ button.mochi-morph[aria-disabled="true"] { cursor: default; }
   right: 8px;
   top: 0;
   height: 40px;
-  border-radius: var(--mochi-radius-md);
+  border-radius: var(--mochi-radius-row);
   background: var(--mochi-accent);
   opacity: 0;
   transition: background-color var(--mochi-duration-color) var(--mochi-ease-color);
@@ -1766,7 +1792,8 @@ button.mochi-morph[aria-disabled="true"] { cursor: default; }
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: 50%;
+  /* en la esquina del panel: radio anidado, no círculo */
+  border-radius: var(--mochi-radius-xl-control);
   background: transparent;
   color: var(--mochi-on-surface-muted);
   cursor: pointer;

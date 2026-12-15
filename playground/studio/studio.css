@@ -63,9 +63,10 @@
 .studio-empty p { margin: 0; }
 .studio-cover { display: block; flex: none; border-radius: 14px; }
 
-/* tarjetas: lo que sería superficie blanca dentro de ellas va en el tono del lienzo */
+/* tarjetas: lo que sería superficie blanca dentro de ellas va en el tono del lienzo; los botones,
+   con el radio anidado de la tarjeta (radio menos relleno, nunca menos de la mitad) */
 .studio-card,
-.studio-upload { padding: 20px; border-radius: 28px; background: var(--mochi-surface); color: var(--mochi-on-surface); box-shadow: var(--mochi-shadow-surface); }
+.studio-upload { padding: 20px; border-radius: 28px; background: var(--mochi-surface); color: var(--mochi-on-surface); box-shadow: var(--mochi-shadow-surface); --mochi-nested-radius: max(28px - 20px, 28px / 2); }
 .studio-card h2 { margin: 0 0 14px; font: var(--mochi-text-title); letter-spacing: -0.015em; }
 /* (y su texto atenuado, el del lienzo: el de la superficie se queda corto de contraste, como en las ventanas) */
 .studio-card .mochi-field__box,
@@ -94,7 +95,11 @@
   background: var(--mochi-surface);
   color: var(--mochi-on-surface);
   box-shadow: var(--mochi-shadow-surface);
+  /* la portada y el botón llegan a las esquinas de la fila: radio anidado */
+  --mochi-nested-radius: max(22px - 10px, 22px / 2);
 }
+.studio-project .studio-cover,
+.studio-project .mochi-skeleton[data-shape="block"] { border-radius: var(--mochi-nested-radius); }
 .studio-project__main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; border-radius: 14px; color: inherit; text-decoration: none; }
 .studio-project__main:focus-visible { outline: 2px solid var(--mochi-focus-ring); outline-offset: 3px; }
 .studio-project__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }

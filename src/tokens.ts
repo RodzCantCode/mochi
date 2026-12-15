@@ -114,7 +114,13 @@ export const radius = {
   "radius-md": "14px",
   "radius-lg": "22px",
   "radius-xl": "32px",
-  "radius-full": "9999px"
+  "radius-full": "9999px",
+  "radius-row": "14px",
+  "radius-player-art": "16px",
+  "radius-player-header": "20px",
+  "radius-island-art": "14px",
+  "radius-xl-control": "16px",
+  "radius-lg-control": "11px"
 } as const;
 export const shadow = {
   "shadow-surface": "0 1px 1.5px rgba(0,0,0,0.06), 0 10px 28px -10px rgba(0,0,0,0.18)",

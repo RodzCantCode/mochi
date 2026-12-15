@@ -48,7 +48,7 @@ export function SegmentedControl({
   const tabs = useRef<Array<HTMLButtonElement | null>>([]);
   const indicator = useRef<HTMLSpanElement>(null);
   const hi = useRef<HTMLSpanElement>(null);
-  const [geo, setGeo] = useState<{ w: number; h: number; cells: Array<[number, number]> } | null>(null);
+  const [geo, setGeo] = useState<{ w: number; h: number; r: number; cells: Array<[number, number]> } | null>(null);
 
   // posiciones reales de cada pestaña (cambian con la fuente, el ancho o las etiquetas)
   useIsoLayoutEffect(() => {
@@ -56,7 +56,11 @@ export function SegmentedControl({
     if (!el) return;
     const read = () => {
       const cells = tabs.current.slice(0, options.length).map(t => (t ? ([t.offsetLeft, t.offsetLeft + t.offsetWidth] as [number, number]) : ([0, 0] as [number, number])));
-      const next = { w: el.clientWidth, h: el.clientHeight, cells };
+      // el radio del indicador lo pone el CSS (píldora, o concéntrico con el radio anidado de una
+      // ventana o tarjeta): el recorte del texto resaltado lleva el mismo
+      const ind = indicator.current;
+      const r = Math.min((el.clientHeight - 8) / 2, ind ? parseFloat(getComputedStyle(ind).borderTopLeftRadius) || 0 : Infinity);
+      const next = { w: el.clientWidth, h: el.clientHeight, r, cells };
       setGeo(prev => (prev && JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
     };
     read();
@@ -86,8 +90,7 @@ export function SegmentedControl({
         ind.style.visibility = "visible";
       }
       if (hi.current) {
-        const radius = (geo.h - 8) / 2;
-        hi.current.style.clipPath = `inset(4px ${(geo.w - v.r).toFixed(3)}px 4px ${v.l.toFixed(3)}px round ${radius}px)`;
+        hi.current.style.clipPath = `inset(4px ${(geo.w - v.r).toFixed(3)}px 4px ${v.l.toFixed(3)}px round ${geo.r}px)`;
       }
     },
     { immediate: first || relayout },

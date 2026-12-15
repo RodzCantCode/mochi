@@ -21,6 +21,7 @@ Para cualquier acción. Cuando la acción tarda (guardar, enviar, pagar), dale `
 
 - Mientras carga o muestra el check no responde a clics y lo anuncia a lectores de pantalla; el nombre accesible sigue siendo el texto.
 - Al pulsar se hunde a escala 0,965 con `press` y vuelve con `snappy`.
+- Dentro de una ventana, una hoja, un panel o una tarjeta no es píldora: lleva el radio anidado que fija el contenedor (`--mochi-nested-radius`; ver «Esquinas anidadas» en la guía), también mientras carga.
 - Al cargar se encoge a círculo en su sitio: conserva su hueco, así que lo de alrededor no se mueve ni al encogerse ni al volver. A todo el ancho, el círculo queda en el centro de su hueco y después vuelve a ocuparlo entero.
 - A todo el ancho, el ancho lo decide el contenedor (también se puede estirar desde fuera, p. ej. con `flex: 1`) y lo sigue al momento si cambia; si el texto no cabe, el botón mide al menos su texto en vez de recortarlo.
 - En una fila flex, un botón que no va a todo el ancho no encoge por debajo de su texto: si no cabe, se sale de la fila, como un botón nativo.

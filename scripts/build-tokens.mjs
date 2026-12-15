@@ -3,8 +3,10 @@
 //   src/tokens.ts          los mismos valores para JavaScript (web hoy, móvil mañana)
 // No edites esos dos archivos a mano: cambia los JSON y ejecuta `npm run tokens`.
 import { readFileSync, writeFileSync } from "node:fs";
+import { resolveTokens } from "./nested-radius.mjs";
 
-const T = JSON.parse(readFileSync("tokens/tokens.json", "utf8"));
+// los radios anidados (los que llevan `nest`) salen calculados: ver scripts/nested-radius.mjs
+const T = resolveTokens(JSON.parse(readFileSync("tokens/tokens.json", "utf8")));
 const M = JSON.parse(readFileSync("tokens/motion.json", "utf8"));
 const HEAD = "Generado por scripts/build-tokens.mjs desde tokens/*.json. No editar a mano.";
 
