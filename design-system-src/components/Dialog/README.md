@@ -15,7 +15,9 @@ Para confirmar algo importante («Delete project?») o para una tarea corta que 
 - `origin`: la ref del botón que la abre, para crecer desde él. Si no la das, crece desde el botón enfocado, si lo hay. Safari de escritorio no enfoca un botón al pulsarlo: ahí, sin `origin`, la ventana aparece en su sitio con un fundido.
 - `presentation`: `"auto"` (hoja por debajo de 640 px, ventana en el resto), `"center"` o `"sheet"`.
 - `role="alertdialog"` para confirmaciones destructivas; `dismissible={false}` si no debe cerrarse con Esc, fondo ni arrastre.
-- `width` (440 px por defecto) e `initialFocus` (qué recibe el foco al abrir). Un campo con `autoFocus` también lo recibe; si no hay ninguno, va al primer control del contenido.
+- `width` (440 px por defecto) e `initialFocus` (qué recibe el foco al abrir). Un campo con `autoFocus` también lo recibe; si no hay ninguno, va al primer control del contenido y, si no hay, al primero de `actions`; si tampoco, a la propia ventana (nunca a la cabecera).
+- `headerActions`: controles a la derecha del título, p. ej. un `Menu` con su botón «…» (`Button variant="surface" size="sm" iconOnly`).
+- `showClose`: una X de cerrar a la derecha del título, también en la hoja (`closeLabel` para lectores de pantalla, «Close» por defecto). Cierra aunque `dismissible` sea `false`.
 
 ## Reglas
 
@@ -26,3 +28,4 @@ Para confirmar algo importante («Delete project?») o para una tarea corta que 
 - La acción destructiva va con `Button variant="danger"`. Dentro de la ventana, los botones `surface` y los campos van en el tono del lienzo.
 - Mientras está abierta, la página no se desplaza, Tab no sale de la ventana y Esc la cierra. En Safari, que por defecto se salta los botones con Tab, el foco tampoco sale: pasa al control siguiente de la ventana. Lo que se abre desde ella (un menú, un selector, otra ventana) queda encima. Mientras se cierra ya no se puede usar (tampoco con Tab). Al cerrarse, si Safari de iOS movió la página con el teclado, vuelve a donde estaba; lo que la desplace la app (p. ej. llevarla al elemento nuevo al guardar) se queda.
 - Con `viewport-fit=cover`, el relleno de la hoja deja libres la muesca y los bordes redondeados de la pantalla en horizontal.
+- La cabecera con botones los alinea con la primera línea del título; la X, como la del panel lateral (círculo de 40 px en `on-surface-muted`). Pulsar un botón de la cabecera de la hoja no la arrastra.

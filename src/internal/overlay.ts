@@ -11,15 +11,51 @@ import { useElementSize } from "./useElementSize.js";
 let locks = 0;
 let saved: { overflow: string; paddingRight: string; release: () => void } | null = null;
 
+// Ancho de una barra de desplazamiento clásica (0 donde son flotantes: en el móvil y en macOS por
+// defecto). Cambia con el zoom del navegador, que cambia `devicePixelRatio`: entonces se vuelve a medir
+let scrollbar: { dpr: number; w: number } | null = null;
+function classicScrollbar(): number {
+  if (typeof document === "undefined" || !document.body) return 0;
+  const dpr = window.devicePixelRatio || 1;
+  if (scrollbar && scrollbar.dpr === dpr) return scrollbar.w;
+  const probe = document.createElement("div");
+  probe.style.cssText = "position:absolute;top:-9999px;left:-9999px;width:100px;height:100px;overflow:scroll;visibility:hidden";
+  document.body.appendChild(probe);
+  const w = Math.max(0, probe.offsetWidth - probe.clientWidth);
+  probe.remove();
+  scrollbar = { dpr, w };
+  return w;
+}
+
+/**
+ * Tamaño de la ventana en el que se colocan las capas. `innerWidth` e `innerHeight` solos no
+ * valen: en el móvil, mientras la página es más ancha que la pantalla (algo que se sale un
+ * momento al cargar), el navegador los agranda en la misma proporción (474 × 1026 en vez de
+ * 390 × 844) y al volver no avisa con `resize`. El ancho del documento no se agranda: se toma ese
+ * (más la barra clásica, que el bloqueo de desplazamiento quita mientras hay una capa abierta) y
+ * el alto se corrige en la misma proporción. En escritorio da lo mismo que antes.
+ */
+export function viewportSize(): { w: number; h: number } {
+  if (typeof window === "undefined") return { w: 1024, h: 768 };
+  const iw = window.innerWidth, ih = window.innerHeight;
+  const cw = document.documentElement?.clientWidth ?? 0;
+  const w = cw > 0 ? Math.min(iw, cw + classicScrollbar()) : iw;
+  return { w, h: iw > 0 ? Math.round((ih * w) / iw) : ih };
+}
+
 export function useScrollLock(active: boolean) {
   useEffect(() => {
     if (!active || typeof document === "undefined") return;
     const root = document.documentElement;
     if (locks++ === 0) {
-      // sin barra de desplazamiento la página se ensancharía: se compensa su hueco
-      const bar = window.innerWidth - root.clientWidth;
+      // sin barra de desplazamiento la página se ensancharía: se compensa justo lo que se
+      // ensancha. Medido, no deducido de `innerWidth` (en el móvil puede ir agrandado sin haber
+      // barra) ni del CSS (con `scrollbar-gutter: stable`, según el navegador, el hueco se queda o
+      // no al bloquear)
+      const before = root.clientWidth;
       saved = { overflow: root.style.overflow, paddingRight: root.style.paddingRight, release: watchKeyboardScroll() };
       root.style.overflow = "hidden";
+      const bar = root.clientWidth - before;
       if (bar > 0) root.style.paddingRight = `${bar}px`;
     }
     return () => {
@@ -373,16 +409,17 @@ export function useMediaQuery(query: string): boolean {
   return match;
 }
 
-/** Tamaño de la ventana, al día al redimensionar. */
+/** Tamaño de la ventana (ver `viewportSize`), al día al redimensionar. */
 export function useViewport() {
-  const read = () => (typeof window === "undefined" ? { w: 1024, h: 768 } : { w: window.innerWidth, h: window.innerHeight });
-  const [vp, setVp] = useState(read);
+  const [vp, setVp] = useState(viewportSize);
   useEffect(() => {
     const on = () => setVp(prev => {
-      const n = read();
+      const n = viewportSize();
       return n.w === prev.w && n.h === prev.h ? prev : n;
     });
     window.addEventListener("resize", on);
+    // lo que cambiara entre el primer render y ahora no llegó con ningún `resize` escuchado
+    on();
     return () => window.removeEventListener("resize", on);
   }, []);
   return vp;

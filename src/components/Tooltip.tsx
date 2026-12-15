@@ -30,7 +30,7 @@ import { springs, swap as SWAP } from "../tokens.js";
 import { mergeRefs } from "../internal/refs.js";
 import { mergeProps, onlyChild, refOf } from "../internal/slot.js";
 import { cx } from "../internal/cx.js";
-import { useEscapeLayer } from "../internal/overlay.js";
+import { useEscapeLayer, viewportSize } from "../internal/overlay.js";
 import { useIsoLayoutEffect } from "../internal/useIsoLayoutEffect.js";
 import { placeTooltip, type TooltipSide } from "../internal/placement.js";
 
@@ -193,7 +193,7 @@ function update(id: string) {
   if (!a || !a.isConnected) return;
   const r = a.getBoundingClientRect();
   const size = { w: inner.offsetWidth, h: inner.offsetHeight };
-  const p = placeTooltip({ x: r.left, y: r.top, w: r.width, h: r.height }, size, { w: window.innerWidth, h: window.innerHeight }, current.owner.side());
+  const p = placeTooltip({ x: r.left, y: r.top, w: r.width, h: r.height }, size, viewportSize(), current.owner.side());
   const t = now();
   const reduce = prefersReducedMotion();
   // si no se estaba viendo, aparece en su sitio; si se veía, viaja hasta el nuevo

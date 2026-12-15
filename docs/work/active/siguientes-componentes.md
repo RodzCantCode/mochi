@@ -1,6 +1,10 @@
 # Siguientes componentes de Mochi
 
-> **Actualizado:** 2026-12-01. Encargo de `phsport-app` para la 0.4.0 (botón a todo el ancho,
+> **Actualizado:** 2026-12-01. Para una 0.5.0, pedida por `phsport-app` (sin subir; ver «Próximos
+> pasos»): la navegación inferior (`BottomNav`), botones en la cabecera de `Dialog` y el arreglo
+> del ancho de pantalla en el móvil (la hoja, y lo demás que se abre encima, podía salir más
+> ancha que la pantalla), preparado antes como 0.4.1.
+> Antes, encargo de `phsport-app` para la 0.4.0 (botón a todo el ancho,
 > campo de varias líneas, botones que se marcan, etiqueta de estado y avatar): hecho, probado y
 > subido a GitHub como la 0.4.0 (etiqueta `v0.4.0`, aprobado por el usuario). Antes,
 > 2026-11-30: quinta revisión, de toda la librería y el sitio de pruebas: sus
@@ -363,6 +367,28 @@ interacción en verde y su ficha publicada en el sistema de diseño.
   Cada uno con su página en el sitio de pruebas (y la ventana de revisión de la app montada con
   ellos en «Text area»), pruebas y ficha en `design-system-src/components/`. El mensaje bajo el
   campo pasó a `src/internal/fieldMessage.tsx` para que lo compartan `TextField` y `TextArea`.
+- **Ancho de pantalla en el móvil (2026-12-01, preparado como 0.4.1; va en la 0.5.0 si no sale antes):** `phsport-app` vio la
+  ficha (un `Dialog`) salir en hoja de 450 px en una pantalla de 390, cortada por la derecha, al
+  abrirse justo tras navegar. Causa: en el móvil, mientras la página es más ancha que la
+  pantalla, el navegador agranda `innerWidth` e `innerHeight` en la misma proporción (medido en
+  Chromium: 474 × 1026 en vez de 390 × 844) y, al volver, no avisa con `resize`. Además, el
+  bloqueo de desplazamiento tomaba esa diferencia por una barra y añadía 76 px de margen a la
+  página (también lo vio `phsport-app`, que además usa `scrollbar-gutter: stable`). Arreglo:
+  `viewportSize()` en `src/internal/overlay.ts`, que usan ventana, hoja, paneles, menús,
+  selector, tooltip y la lista que se reordena, y un bloqueo que compensa lo que mide (ver
+  «Decisiones tomadas»). En la app hay dos rodeos (un `resize` falso al abrir y
+  `html { padding-right: 0 !important }`) que se quitan al instalar la 0.4.1.
+- **0.5.0, pedida por `phsport-app` (2026-12-01, sin subir):** el usuario aprobó en esa sesión
+  rehacer la app entera con Mochi, y esa sesión pidió lo que solo puede hacer Mochi:
+  - `BottomNav`: la navegación inferior del móvil, adelantada a la sidebar (ver
+    [sidebar.md](sidebar.md#decisiones-tomadas-con-el-usuario)). Enlaces con icono, nombre y
+    contador, la actual con `aria-current` (o ninguna), el indicador de `SegmentedControl`,
+    estilo «burbuja», una acción aparte en círculo y fija sobre la zona segura. Página en el
+    sitio de pruebas (grupo nuevo «Navegación») y caso oculto `#/_cases/bottom-nav-fixed`.
+  - `Dialog`: `headerActions` (p. ej. un `Menu` «…» junto al título) y `showClose` (la X, la
+    misma que la del panel lateral). El foco al abrir ya no puede caer en la cabecera.
+  - El arreglo del ancho de pantalla en el móvil (el punto siguiente).
+  La sidebar sigue esperando el visto bueno del usuario a su diseño.
 - **Plan acordado:** pulir Mochi aquí antes de integrarlo en `phsport-app` (en una sesión aparte
   en esa carpeta; el mensaje para arrancarla se le dio al usuario en el chat).
 - El usuario probó en su iPhone (Safari) la paleta y la hoja de «Rename» tras los arreglos:
@@ -509,6 +535,33 @@ interacción en verde y su ficha publicada en el sistema de diseño.
     JavaScript, la que ya estaba (caché, o antes de hidratar) no se anima y la que tarda entra
     con un fundido.
 
+- **Tamaño de la ventana para las capas (2026-12-01):** el ancho es el del documento
+  (`documentElement.clientWidth`, que en el móvil no se agranda) más una barra de desplazamiento
+  clásica medida aparte (0 en el móvil y en macOS por defecto), sin pasar de `innerWidth`; el
+  alto, `innerHeight` corregido en la misma proporción. En escritorio da lo mismo que antes,
+  también con barra clásica (el bloqueo la quita mientras hay una capa abierta). Escuchar `resize`
+  o un ResizeObserver en `<html>` no bastaba: en ese caso no llega ninguno de los dos.
+- **El bloqueo de desplazamiento compensa lo que mide (2026-12-01):** el ancho de `<html>` justo
+  antes y justo después de quitarle el desplazamiento; la diferencia va a `padding-right`. Ni
+  `innerWidth` (agrandado en el móvil) ni el CSS: con `scrollbar-gutter: stable`, Chromium no
+  conserva el hueco al bloquear (medido con una barra clásica de 15 px: la página se ensanchaba
+  15 px si no se compensaba); si otro navegador lo conserva, la diferencia es 0 y no se duplica.
+
+- **`BottomNav` (2026-12-01):** es un `<nav>` con una lista de enlaces normales (cada uno, un Tab),
+  no un `tablist`: navega entre páginas. Fija por defecto sin ninguna transformación propia (la
+  centra un contenedor flex a todo el ancho), porque en iOS un `position: fixed` dentro de algo
+  transformado deja de ir pegado a la pantalla (`phsport-app` lo sufrió con su cabecera). Sin
+  página actual, el indicador se desvanece en su sitio y al volver a haberla aparece ya en la
+  nueva, sin viajar desde la última. El tono de la burbuja es una variable
+  (`--mochi-bottomnav-bubble`, que no se declara en el componente para que se pueda redefinir en
+  `:root`), para el proyecto que vuelve blanca la píldora. Se miden las filas de la lista (`<li>`,
+  de Mochi), no los enlaces: el `Link` del proyecto puede no pasar la ref. Si cambia la geometría
+  con el indicador en marcha (aparece una opción y pasa a ser la actual a la vez), se redirige
+  sin saltar.
+- **El foco al abrir `Dialog` (2026-12-01):** contenido, luego botones de abajo, luego la propia
+  ventana; nunca la cabecera (la X o el «…» no son por donde se empieza). Sin cabecera da lo mismo
+  que antes.
+
 ## Intentos fallidos
 
 - **React 18 junto al 19 como alias de npm** (`react18@npm:react@18.3.1`) para comprobar las
@@ -533,6 +586,47 @@ interacción en verde y su ficha publicada en el sistema de diseño.
   comprobador lo inserta ahora con una función.
 
 ## Verificación realizada
+
+El 2026-12-01, la 0.5.0 (antes de guardarla; incluye el arreglo del ancho de pantalla de abajo):
+- `npm run typecheck` sin errores; `npm test` 105/105; `npm run design-system` 58/58 (ficha nueva
+  de `BottomNav`); `npm run test:e2e` 377/377 en Chromium y 365/365 en WebKit; la batería entera
+  con React 18.3.1, 377/377 en Chromium.
+- Revisión independiente con contexto limpio de lo nuevo: nada en `Dialog` ni en el arreglo del
+  ancho; seis fallos con caso en `BottomNav` (con un `Link` que no pasa la ref la actual quedaba sin
+  marca; en alto contraste la burbuja no usaba los colores del sistema; su tono no se podía
+  redefinir en `:root`; con la burbuja, la actual cambiaba de aspecto al hidratar; al pulsar la
+  actual se veía doble; el indicador saltaba si a la vez cambiaban la actual y la geometría).
+  Corregidos, cada uno con su prueba, y los scripts del revisor repetidos: ya dan lo esperado. Las nuevas, en el bloque «0.5.0» de `test/e2e.mjs`: la
+  actual con `aria-current` y el indicador encima, el contador leído una vez, el indicador que
+  viaja estirándose, sin actual se desvanece y al volver aparece en su sitio, sin JavaScript la
+  actual marcada, la burbuja en oscuro, la cabecera de la ventana (foco en la ventana, el «…»
+  con su menú, Esc solo cierra el menú, la X cierra y devuelve el foco), la X en la hoja, la
+  navegación fija en el móvil (con y sin zona segura), alto contraste y modo desarrollo.
+- Una prueba antigua cambió de camino, no de lo que comprueba: el tooltip con foco de teclado se
+  alcanzaba yendo y volviendo por la columna lateral del sitio, que con el grupo nuevo
+  «Navegación» se desplaza, y el globo se cierra si algo se desplaza; ahora el Tab se da dentro
+  del ejemplo.
+- En pasadas intermedias salieron tres fallos que no se repitieron (dos «el elemento no se está
+  quieto» al pulsar, en WebKit y con React 18.3, y el panel flotante cuyo botón desaparece):
+  medidos aparte, sin movimiento continuo; en la pasada final, todo en verde.
+- Simulador de iOS (iPhone 17, iOS 27, Safari): `#/_cases/bottom-nav-fixed`, la píldora fija
+  abajo sobre la barra de Safari, se queda pegada al recogerse la barra al desplazar y el
+  indicador viaja al tocar. Capturas a ojo de la píldora (indicador y burbuja) y de la cabecera
+  de la ventana, en claro y oscuro, a 1280 y 390 px.
+
+El 2026-12-01, el arreglo del ancho de pantalla en el móvil (para la 0.4.1, antes de guardarlo):
+- Reproducido en Chromium con pantalla de móvil (390 × 844) y la página más ancha que la
+  pantalla (caso oculto `#/_cases/viewport-late`): con el código de antes, `innerWidth` 466, la
+  hoja de 450 px (hasta x = 458) y 76 px de margen añadidos a la página; con el arreglo, la hoja
+  de 374 px (de 8 a 382), su borde de abajo a 836 y sin margen. Es la comprobación nueva del
+  bloque «0.4.1» de `test/e2e.mjs` (solo Chromium: WebKit no emula móvil). Dos más, con una
+  barra clásica de 15 px forzada en Chromium, con y sin `scrollbar-gutter: stable`: la página no
+  cambia de ancho al abrir la ventana y la ventana queda centrada (con una primera versión que
+  no compensaba si había `stable`, la página se ensanchaba 15 px).
+- `npm run typecheck` sin errores, `npm test` 103/103, `npm run design-system` 56/56;
+  `npm run test:e2e` 359/359 en Chromium; con React 18.3, 359/359 en Chromium; en WebKit,
+  349/349 (antes del cambio del bloqueo, una pasada dio 347/349: las dos de velocidad constante
+  del progreso indeterminado, que no usa el tamaño de pantalla; repetida, pasaron).
 
 El 2026-12-01, la 0.4.0 (antes de guardarla):
 - `npm run typecheck` sin errores; `npm test` 103/103 (once nuevas: lo que sale del servidor de
@@ -783,8 +877,11 @@ Esperan decisión del usuario:
    las variables `--mochi-*` y la portada primero con `LinkButton`, midiendo el peso. Lo que
    falte en Mochi se apunta y se hace aquí.
 4. Integrar Mochi en `phsport-app` desde una sesión en esa carpeta (en marcha). Lo que pidió para
-   su pantalla de revisión de diseños está en la 0.4.0 (subida, etiqueta `v0.4.0`); la instala
-   esa sesión. Lo que le falte se apunta y se hace aquí.
+   su pantalla de revisión de diseños está en la 0.4.0 (subida, etiqueta `v0.4.0`). La 0.5.0
+   (navegación inferior, cabecera de `Dialog` y el arreglo del ancho de pantalla) está hecha en
+   local: falta que el usuario la revise y apruebe aquí subirla y etiquetarla, y avisar a esa
+   sesión (que quitará sus dos rodeos del ancho). Si el arreglo sale antes como 0.4.1, está
+   guardado aparte.
 5. Al cerrar la tarea: retirar este traspaso y mover lo permanente (la receta, la política de
    Radix) a documentación estable.
 

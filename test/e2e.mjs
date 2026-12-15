@@ -335,9 +335,10 @@ try {
   await page.mouse.move(5, 5);
   await sleep(600);
   check("tooltip: al salir el ratón se va, y fuera del árbol de accesibilidad", (await page.locator('.mochi-tooltip[data-state="open"]').count()) === 0 && (await page.locator(".mochi-tooltip").getAttribute("aria-hidden")) === "true");
-  await page.getByRole("button", { name: "Rename" }).first().focus();
+  // al foco de teclado por un Tab dentro del ejemplo (ir y volver por la columna lateral del
+  // sitio la desplaza, y el globo se cierra si algo se desplaza)
+  await page.getByRole("button", { name: "Duplicate" }).first().focus();
   await page.keyboard.press(SHIFT_TAB);
-  await page.keyboard.press(TAB);
   await sleep(300);
   check("tooltip: con el foco de teclado sale al momento", (await page.getByRole("tooltip").textContent()) === "Rename");
   await page.keyboard.press("Escape");
@@ -2579,6 +2580,242 @@ try {
     const devTa = await dv4.evaluate(() => document.querySelector(".mochi-textarea__box").getBoundingClientRect().height);
     check("desarrollo: el campo de varias líneas sale con su alto", Math.abs(devTa - 103) < 1, String(devTa));
     await dv4.close();
+  }
+
+  // --- 0.4.1 (2026-12-01): en el móvil, con la página más ancha que la pantalla, el navegador
+  // agranda innerWidth e innerHeight y no avisa al volver (lo encontró phsport-app): la hoja sale
+  // del ancho de la pantalla y el bloqueo de desplazamiento no compensa una barra que no hay
+  if (CHROMIUM) {
+    const mob = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    await mob.goto(URL_ + "#/_cases/viewport-late");
+    await sleep(700);
+    const inflated = await mob.evaluate(() => innerWidth);
+    await mob.locator("#vl-open").tap();
+    await sleep(900);
+    const sheetBox = await mob.evaluate(() => {
+      const c = document.querySelector(".mochi-dialog__content").getBoundingClientRect();
+      return { left: c.left, right: c.right, bottom: c.bottom, pad: document.documentElement.style.paddingRight };
+    });
+    check("hoja en el móvil: con innerWidth agrandado por la página, sale del ancho de la pantalla y no añade margen a la página", inflated > 390 && Math.abs(sheetBox.left - 8) < 1 && Math.abs(sheetBox.right - 382) < 1 && Math.abs(sheetBox.bottom - 836) < 1 && sheetBox.pad === "", `innerWidth ${inflated}, ${JSON.stringify(sheetBox)}`);
+    await mob.close();
+    // con una barra clásica de 15 px (como en Windows; sin --hide-scrollbars y con estilo propio,
+    // Chromium no la hace flotante), con y sin `scrollbar-gutter: stable`: al bloquear, la página
+    // no cambia de ancho (se compensa justo lo que se ensancha) y la ventana queda centrada
+    const classic = await chromium.launch({ ignoreDefaultArgs: ["--hide-scrollbars"] });
+    for (const gutter of [false, true]) {
+      const cp = await classic.newPage({ viewport: { width: 1280, height: 800 } });
+      cp.on("pageerror", e => errors.push(e.message));
+      await cp.goto(URL_ + "#/dialog");
+      await sleep(700);
+      await cp.addStyleTag({ content: "::-webkit-scrollbar { width: 15px; height: 15px } ::-webkit-scrollbar-thumb { background: #888 }" + (gutter ? " html { scrollbar-gutter: stable }" : "") });
+      await sleep(200);
+      const siteW = () => cp.evaluate(() => document.querySelector(".site").getBoundingClientRect().width);
+      const w0 = await siteW();
+      await focusClick(cp.getByRole("button", { name: "Delete project" }).first());
+      await sleep(900);
+      const w1 = await siteW();
+      const center = await cp.evaluate(() => { const r = document.querySelector(".mochi-dialog").getBoundingClientRect(); return r.left + r.width / 2; });
+      check(`bloqueo con barra clásica${gutter ? " y scrollbar-gutter: stable" : ""}: la página no cambia de ancho y la ventana queda centrada`, w0 === 1265 && w1 === w0 && Math.abs(center - 640) < 1, `página ${w0} → ${w1}, centro ${center}`);
+      await cp.close();
+    }
+    await classic.close();
+  }
+
+  // --- 0.5.0 (2026-12-01): navegación inferior y cabecera de la ventana (pedidos por phsport-app)
+  {
+    const w = await open();
+    const go = async (p, hash, wait = 700) => {
+      await p.goto(URL_ + hash);
+      await sleep(wait);
+    };
+    await go(w, "#/bottom-nav");
+    const nav = w.getByRole("navigation", { name: "Main", exact: true });
+    const cellOf = name => nav.getByRole("link", { name }).evaluate(e => [e.offsetLeft, e.offsetLeft + e.offsetWidth]);
+    const ind = () =>
+      nav.evaluate(n => {
+        const i = n.querySelector(".mochi-bottomnav__indicator");
+        const x = new DOMMatrix(getComputedStyle(i).transform).m41;
+        return [x, x + i.getBoundingClientRect().width, +getComputedStyle(i).opacity];
+      });
+    const feedCell = await cellOf(/^Feed/);
+    const i0 = await ind();
+    check("navegación inferior: la actual lleva aria-current y el indicador está sobre ella", (await nav.getByRole("link", { name: /^Feed/ }).getAttribute("aria-current")) === "page" && Math.abs(i0[0] - feedCell[0]) < 1 && Math.abs(i0[1] - feedCell[1]) < 1 && i0[2] === 1, JSON.stringify({ i0, feedCell }));
+    check("navegación inferior: el contador se lee una vez, con su texto", (await nav.getByRole("link", { name: /^Feed\s*, 3 to review$/ }).count()) === 1);
+    const searchCell = await cellOf("Search");
+    await nav.getByRole("link", { name: "Search" }).click();
+    await sleep(90);
+    const mid = await ind();
+    await sleep(700);
+    const end = await ind();
+    check("navegación inferior: el indicador viaja estirándose y acaba sobre la opción pulsada", mid[1] - mid[0] > (searchCell[1] - searchCell[0]) * 1.15 && Math.abs(end[0] - searchCell[0]) < 1 && Math.abs(end[1] - searchCell[1]) < 1 && (await nav.getByRole("link", { name: "Search" }).getAttribute("aria-current")) === "page", `a mitad ${mid.map(Math.round)}, final ${end.map(Math.round)}, celda ${searchCell}`);
+    await w.getByRole("button", { name: "None", exact: true }).first().click();
+    await sleep(600);
+    const gone = await ind();
+    const noneCurrent = await nav.locator('[aria-current="page"]').count();
+    const designsCell = await cellOf("Designs");
+    const appear = sampleFrames(w, () => {
+      const i = document.querySelector('nav[aria-label="Main"] .mochi-bottomnav__indicator');
+      return [new DOMMatrix(getComputedStyle(i).transform).m41, +getComputedStyle(i).opacity];
+    }, 500);
+    await nav.getByRole("link", { name: "Designs" }).click();
+    const af = (await appear).filter(Boolean);
+    check("navegación inferior: sin opción actual el indicador se desvanece, y al volver a haberla aparece ya en su sitio", gone[2] === 0 && noneCurrent === 0 && af.filter(f => f[1] > 0.02).every(f => Math.abs(f[0] - designsCell[0]) < 1) && af.at(-1)[1] === 1, `opacidad ${gone[2]}; ${[...new Set(af.map(f => `${Math.round(f[0])}/${f[1].toFixed(2)}`))].slice(0, 6).join(" ")}`);
+    const fallback = await nav.evaluate(n => {
+      const c = n.cloneNode(true);
+      c.querySelector(".mochi-bottomnav__indicator").removeAttribute("style");
+      c.style.cssText = "position:fixed;left:0;top:0;width:320px";
+      document.body.appendChild(c);
+      const bg = getComputedStyle(c.querySelector('[aria-current="page"]')).backgroundColor;
+      c.remove();
+      return bg;
+    });
+    check("navegación inferior: sin JavaScript la actual se marca en su propia opción", fallback === "rgb(255, 255, 255)", fallback);
+    await w.evaluate(() => (document.documentElement.dataset.theme = "dark"));
+    await sleep(100);
+    const bubble = await w.evaluate(() => {
+      const n = document.querySelector('nav[aria-label="Main (bubble)"]');
+      const cs = sel => getComputedStyle(n.querySelector(sel));
+      return { pill: getComputedStyle(n).backgroundColor, bubble: cs(".mochi-bottomnav__indicator").backgroundColor, icon: cs(".mochi-bottomnav__hi .mochi-bottomnav__icon").color, label: cs(".mochi-bottomnav__hi .mochi-bottomnav__label").fontWeight };
+    });
+    check("navegación inferior, burbuja: del tono de la píldora pero distinta, con el icono en acento y el nombre en negrita", bubble.bubble !== bubble.pill && bubble.icon === "rgb(169, 201, 139)" && +bubble.label >= 650, JSON.stringify(bubble));
+    // sin JavaScript, la actual de la burbuja se ve como con él (no cambia al hidratar)
+    const bubbleSsr = await w.evaluate(() => {
+      const n = document.querySelector('nav[aria-label="Main (bubble)"]');
+      const c = n.cloneNode(true);
+      c.querySelector(".mochi-bottomnav__indicator").removeAttribute("style");
+      const host = document.createElement("div");
+      host.className = "mochi-bottomnav";
+      host.dataset.variant = "bubble";
+      host.style.cssText = "position:fixed;left:0;top:0;width:340px";
+      host.appendChild(c);
+      document.body.appendChild(host);
+      const cur = c.querySelector('[aria-current="page"]');
+      const live = n.querySelector(".mochi-bottomnav__hi");
+      const pick = root => [getComputedStyle(root.querySelector(".mochi-bottomnav__icon")).color, getComputedStyle(root.querySelector(".mochi-bottomnav__label")).fontWeight];
+      const out = { ssr: [...pick(cur), getComputedStyle(cur).backgroundColor], live: [...pick(live), getComputedStyle(n.querySelector(".mochi-bottomnav__indicator")).backgroundColor] };
+      host.remove();
+      return out;
+    });
+    check("navegación inferior, burbuja: sin JavaScript la actual se ve igual que con él", JSON.stringify(bubbleSsr.ssr) === JSON.stringify(bubbleSsr.live), JSON.stringify(bubbleSsr));
+    // su tono se puede redefinir en :root, como los demás valores
+    const rootBubble = await w.evaluate(() => {
+      document.documentElement.style.setProperty("--mochi-bottomnav-bubble", "rgb(255, 0, 0)");
+      const bg = getComputedStyle(document.querySelector('nav[aria-label="Main (bubble)"] .mochi-bottomnav__indicator')).backgroundColor;
+      document.documentElement.style.removeProperty("--mochi-bottomnav-bubble");
+      return bg;
+    });
+    check("navegación inferior, burbuja: su tono se redefine desde :root", rootBubble === "rgb(255, 0, 0)", rootBubble);
+    await w.evaluate(() => (document.documentElement.dataset.theme = "light"));
+    // la actual no se hunde al pulsarla (su copia de encima no lo haría y se verían dobles)
+    const curLink = nav.locator('[aria-current="page"]');
+    const cb = await box(curLink);
+    await w.mouse.move(cb.x + cb.width / 2, cb.y + cb.height / 2);
+    await w.mouse.down();
+    await sleep(250);
+    const pressedT = await curLink.evaluate(e => getComputedStyle(e).transform);
+    await w.mouse.up();
+    check("navegación inferior: la actual no se hunde al pulsarla", pressedT === "none", pressedT);
+
+    // la cabecera de la ventana: un menú «…» y la X
+    await go(w, "#/dialog");
+    await focusClick(w.getByRole("button", { name: "Open design" }));
+    await sleep(900);
+    const dlgH = w.getByRole("dialog", { name: "Night Drive cover" });
+    const focusOnDialog = await w.evaluate(() => document.activeElement?.classList.contains("mochi-dialog"));
+    await focusClick(dlgH.getByRole("button", { name: "Design actions" }));
+    await sleep(700);
+    const menus = await w.getByRole("menu").count();
+    await w.keyboard.press("Escape");
+    await sleep(600);
+    const stillOpen = await w.getByRole("dialog", { name: "Night Drive cover" }).count();
+    check("ventana con cabecera: el foco empieza en la ventana, el «…» abre su menú y Esc solo cierra el menú", focusOnDialog && menus === 1 && stillOpen === 1, `foco en la ventana ${focusOnDialog}, menús ${menus}, ventana ${stillOpen}`);
+    await focusClick(dlgH.getByRole("button", { name: "Close" }));
+    await sleep(900);
+    const closedH = (await w.getByRole("dialog").count()) === 0;
+    const backTo = await focusedName(w);
+    check("ventana con cabecera: la X la cierra y el foco vuelve a su botón", closedH && backTo === "Open design", backTo);
+    await w.close();
+
+    const sh = await open({ viewport: { width: 390, height: 844 }, hasTouch: true });
+    await go(sh, "#/dialog");
+    await sh.getByRole("button", { name: "Open design" }).tap();
+    await sleep(900);
+    const presentation = await sh.evaluate(() => document.querySelector(".mochi-dialog-root")?.dataset.presentation);
+    await sh.getByRole("button", { name: "Close" }).tap();
+    await sleep(900);
+    check("hoja con cabecera: tocar la X la cierra (no empieza a arrastrarla)", presentation === "sheet" && (await sh.getByRole("dialog").count()) === 0, presentation);
+    await sh.close();
+
+    // fija abajo de verdad, en una pantalla de móvil
+    const ph = await open({ viewport: { width: 390, height: 844 }, hasTouch: true });
+    await go(ph, "#/_cases/bottom-nav-fixed");
+    const where = () =>
+      ph.evaluate(() => {
+        const r = document.querySelector(".mochi-bottomnav__pill").getBoundingClientRect();
+        const a = document.querySelector(".mochi-bottomnav__action").getBoundingClientRect();
+        return [Math.round(r.bottom), Math.round(a.bottom), Math.round((r.left + a.right) / 2)];
+      });
+    const at0 = await where();
+    await ph.evaluate(() => window.scrollTo(0, 1500));
+    await sleep(200);
+    const at1 = await where();
+    await ph.getByRole("link", { name: "Designs" }).tap();
+    await sleep(600);
+    check("navegación inferior fija: pegada abajo (a 12 px), centrada con su acción y quieta al desplazar", at0[0] === 832 && at0[1] === 832 && Math.abs(at0[2] - 195) <= 1 && JSON.stringify(at0) === JSON.stringify(at1) && (await ph.getByRole("link", { name: "Designs" }).getAttribute("aria-current")) === "page", `${at0} → ${at1}`);
+    // su enlace no pasa la ref (como un Link envuelto): el indicador se coloca igual
+    const indOn = await ph.evaluate(() => {
+      const i = document.querySelector(".mochi-bottomnav__indicator");
+      const c = document.querySelector('.mochi-bottomnav [aria-current="page"]').getBoundingClientRect();
+      const r = i.getBoundingClientRect();
+      return [Math.round(r.left - c.left), Math.round(r.width - c.width)];
+    });
+    check("navegación inferior: con un enlace que no pasa la ref, el indicador queda sobre la actual", indOn[0] === 0 && indOn[1] === 0, String(indOn));
+    // una opción nueva que pasa a ser la actual en la misma actualización: el indicador viaja
+    await ph.evaluate(() => window.scrollTo(0, 0));
+    await sleep(200);
+    const travel = sampleFrames(ph, () => Math.round(new DOMMatrix(getComputedStyle(document.querySelector(".mochi-bottomnav__indicator")).transform).m41), 700);
+    await ph.locator("#bn-add").tap();
+    const tr = (await travel).filter(x => x !== null);
+    check("navegación inferior: si a la vez aparece una opción y pasa a ser la actual, el indicador viaja (no salta)", new Set(tr).size > 4, [...new Set(tr)].join(","));
+    await ph.close();
+    if (CHROMIUM) {
+      // con la zona segura del iPhone (34 px abajo), queda encima de ella
+      const sa5 = await open({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+      const cdp5 = await sa5.context().newCDPSession(sa5);
+      await cdp5.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: 47, left: 0, right: 0, bottom: 34 } });
+      await go(sa5, "#/_cases/bottom-nav-fixed");
+      const safeBottom = await sa5.evaluate(() => Math.round(document.querySelector(".mochi-bottomnav__pill").getBoundingClientRect().bottom));
+      check("navegación inferior fija: con zona segura abajo, queda 12 px por encima de ella", safeBottom === 844 - 34 - 12, String(safeBottom));
+      await sa5.close();
+      const fc6 = await open({ forcedColors: "active" });
+      await go(fc6, "#/bottom-nav");
+      const fca6 = await fc6.evaluate(() => getComputedStyle(document.querySelector(".mochi-bottomnav__indicator")).forcedColorAdjust);
+      const fcb = await fc6.evaluate(() => {
+        const n = document.querySelector('nav[aria-label="Main (bubble)"]');
+        const m = document.querySelector('nav[aria-label="Main"]');
+        return [getComputedStyle(n.querySelector(".mochi-bottomnav__indicator")).backgroundColor === getComputedStyle(m.querySelector(".mochi-bottomnav__indicator")).backgroundColor, getComputedStyle(n.querySelector(".mochi-bottomnav__hi .mochi-bottomnav__icon")).color === getComputedStyle(n.querySelector(".mochi-bottomnav__hi .mochi-bottomnav__label")).color];
+      });
+      check("alto contraste: el indicador de la navegación inferior (también la burbuja) va en el color de resaltado", fca6 === "none" && fcb.every(Boolean), `${fca6} ${fcb}`);
+      await fc6.close();
+    }
+
+    // modo desarrollo: el indicador no se anima al cargar
+    const dv5 = await open();
+    await dv5.addInitScript(() => {
+      const xs = (window.__nx = []);
+      const t0 = performance.now();
+      const tick = () => {
+        const i = document.querySelector(".mochi-bottomnav__indicator");
+        if (i && i.style.transform) xs.push(`${i.style.transform}|${getComputedStyle(i).opacity}|${getComputedStyle(i).visibility}`);
+        if (performance.now() - t0 < 1200) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    await dv5.goto(DEV_URL + "#/bottom-nav");
+    await sleep(1400);
+    const nx = [...new Set(await dv5.evaluate(() => window.__nx))];
+    check("desarrollo: la navegación inferior sale con su indicador en su sitio, sin animarse", nx.length === 1, nx.join(" "));
+    await dv5.close();
   }
 
   check("sin errores en la consola", errors.length === 0, errors.join(" | "));

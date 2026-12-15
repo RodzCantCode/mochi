@@ -138,6 +138,11 @@ a { color: inherit; }
 .full-demo__row { display: flex; gap: 10px; }
 .full-demo__row { width: 100%; }
 .stack { display: flex; flex-direction: column; gap: 20px; }
+/* marco de móvil para la navegación inferior (en el sitio va en su sitio, no fija) */
+.phone { display: flex; flex-direction: column; width: min(100%, 390px); height: 260px; border-radius: 36px; overflow: hidden; background: var(--mochi-canvas); box-shadow: inset 0 0 0 1px var(--mochi-surface-border-strong); }
+.phone__screen { flex: 1; display: grid; place-items: center; }
+.phone .mochi-bottomnav { padding: 0 12px 14px; }
+.design-art { height: 200px; border-radius: var(--mochi-radius-md); background: linear-gradient(135deg, #2b2925, #7fa35f 55%, #cfe0bd); }
 .votes { width: 100%; max-width: 380px; margin: 0 auto; padding: 6px 16px; list-style: none; border-radius: var(--mochi-radius-lg); background: var(--mochi-surface); box-shadow: var(--mochi-shadow-surface); }
 .votes__row { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
 .votes__row + .votes__row { border-top: 1px solid var(--mochi-surface-border); }

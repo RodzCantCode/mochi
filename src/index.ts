@@ -14,6 +14,7 @@ export { TextArea, type TextAreaProps } from "./components/TextArea.js";
 export { Badge, type BadgeProps } from "./components/Badge.js";
 export { ToggleGroup, type ToggleGroupProps, type ToggleOption } from "./components/ToggleGroup.js";
 export { Avatar, type AvatarProps } from "./components/Avatar.js";
+export { BottomNav, type BottomNavProps, type BottomNavItem } from "./components/BottomNav.js";
 export { MediaPlayer, PlayPauseIcon, Scrubber, type MediaPlayerProps, type ScrubberProps } from "./components/MediaPlayer.js";
 export { LineChart, type LineChartProps, type ChartPoint } from "./components/LineChart.js";
 export { nearestIndex } from "./components/chartMath.js";

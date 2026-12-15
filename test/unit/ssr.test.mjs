@@ -53,6 +53,7 @@ const cases = {
   Badge: h(M.Badge, { variant: "accent" }, "Approved"),
   ToggleGroup: h(M.ToggleGroup, { label: "Reasons", name: "r", defaultValue: ["b"], options: [{ value: "a", label: "A" }, { value: "b", label: "B" }] }),
   Avatar: h(M.Avatar, { name: "Ada Lovelace", src: "/ada.jpg" }),
+  BottomNav: h(M.BottomNav, { "aria-label": "Main", current: "/b", items: [{ href: "/a", label: "A", icon: h(M.PlusIcon) }, { href: "/b", label: "B", icon: h(M.PlusIcon), count: 3 }], action: h(M.Button, { iconOnly: true, "aria-label": "Create" }, "+") }),
 };
 
 for (const [name, el] of Object.entries(cases)) {
@@ -317,4 +318,29 @@ test("SSR: Avatar se nombra con la persona y enseña sus iniciales; decorativo c
   const deco = renderToString(h(M.Avatar, { name: "Ada Lovelace", alt: "" }));
   assert.match(deco, /aria-hidden="true"/);
   assert.doesNotMatch(deco, /role="img"|aria-label/);
+});
+
+test("SSR: BottomNav es una navegación con nombre, enlaces de verdad y la actual marcada; el contador se lee una vez", () => {
+  const Link = ({ href, children, ...rest }) => h("a", { href, "data-framework": "yes", ...rest }, children);
+  const html = renderToString(
+    h(M.BottomNav, {
+      "aria-label": "Main",
+      current: "designs",
+      as: Link,
+      items: [
+        { href: "/feed", label: "Feed", icon: h(M.PlusIcon), count: 120, countLabel: "120 to review" },
+        { href: "/designs", id: "designs", label: "Designs", icon: h(M.PlusIcon) },
+      ],
+    }),
+  );
+  assert.match(html, /<nav[^>]* aria-label="Main"/);
+  assert.equal(html.match(/data-framework="yes"/g)?.length, 2);
+  assert.match(html, /<a href="\/designs"[^>]* aria-current="page"/);
+  assert.doesNotMatch(html, /<a href="\/feed"[^>]* aria-current/);
+  // el número visible va oculto a lectores de pantalla; lo que oyen va aparte
+  assert.match(html, /aria-hidden="true">99\+</);
+  assert.match(html, /class="mochi-sr">, 120 to review</);
+  assert.match(html, /data-placement="fixed"/);
+  // sin opción actual, ninguna marcada
+  assert.doesNotMatch(renderToString(h(M.BottomNav, { "aria-label": "Main", current: null, items: [{ href: "/a", label: "A", icon: null }] })), /aria-current/);
 });

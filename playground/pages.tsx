@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 import { MorphBox, SearchIcon, Swap, TextField } from "../src/index.js";
 import { useState } from "react";
 import {
+  BottomNavDemo,
+  DialogHeaderDemo,
   AvatarDemo,
   BadgeDemo,
   ReviewDialogDemo,
@@ -197,6 +199,19 @@ export const PAGES: Page[] = [
     ],
   },
   {
+    id: "bottom-nav",
+    name: "Bottom nav",
+    group: "Navegación",
+    isNew: true,
+    summary: "La navegación inferior del móvil: una píldora con las secciones, y el indicador viaja a la actual estirándose como el de las pestañas. Admite contadores, ninguna actual y una acción aparte en círculo.",
+    imports: "BottomNav",
+    overview: () => <BottomNavDemo />,
+    sections: [
+      { title: "Indicador", hint: "Pulsa las opciones: el indicador viaja y el color cambia justo por donde pasa. «None» la deja sin actual (una pantalla que no es pestaña).", render: () => <BottomNavDemo /> },
+      { title: "Burbuja", hint: "variant=\"bubble\": la actual, del tono de la píldora y levantada con sombra, con el icono en acento. Su tono se ajusta con --mochi-bottomnav-bubble.", render: () => <BottomNavDemo variant="bubble" /> },
+    ],
+  },
+  {
     id: "text-area",
     name: "Text area",
     group: "Controles",
@@ -234,6 +249,7 @@ export const PAGES: Page[] = [
       { title: "Confirmación", hint: "Ábrela y ciérrala con Esc, con Cancel o pulsando fuera: vuelve al botón. Delete carga y cierra.", render: () => <DeleteDialogDemo /> },
       { title: "Formulario", hint: "El foco empieza en el campo; Tab no se sale de la ventana. Bórralo todo para ver el error.", render: () => <RenameDialogDemo /> },
       { title: "Hoja", hint: "Arrástrala hacia abajo por la parte de arriba: si la sueltas pronto vuelve, si la lanzas se cierra.", render: () => <SheetDemo /> },
+      { title: "Cabecera con botones", hint: "headerActions y showClose: un menú «…» y la X a la derecha del título. El foco empieza en el contenido o en los botones de abajo; aquí no hay nada que enfocar, así que en la propia ventana, no en la X.", render: () => <DialogHeaderDemo /> },
     ],
   },
   {
@@ -418,4 +434,4 @@ export const PAGES: Page[] = [
   },
 ];
 
-export const GROUPS = ["Acciones", "Controles", "Superposiciones", "Contenido", "Estado", "Base"];
+export const GROUPS = ["Acciones", "Navegación", "Controles", "Superposiciones", "Contenido", "Estado", "Base"];

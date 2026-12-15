@@ -13,6 +13,7 @@ import { springs, swap as SWAP } from "../tokens.js";
 import { useIsoLayoutEffect } from "../internal/useIsoLayoutEffect.js";
 import { useElementSize } from "../internal/useElementSize.js";
 import { cx } from "../internal/cx.js";
+import { CloseIcon } from "../icons/index.js";
 import {
   classBackground,
   clamp01,
@@ -46,6 +47,12 @@ export interface DialogProps {
   children?: ReactNode;
   /** Botones de abajo, p. ej. Cancelar y Confirmar. */
   actions?: ReactNode;
+  /** Controles a la derecha del título, p. ej. un `Menu` con su botón «…». */
+  headerActions?: ReactNode;
+  /** Una X de cerrar a la derecha del título (cierra aunque `dismissible` sea `false`). */
+  showClose?: boolean;
+  /** Lo que oye un lector de pantalla en la X. */
+  closeLabel?: string;
   /** Botón desde el que crece la ventana (y al que vuelve el foco). */
   origin?: RefObject<HTMLElement | null>;
   /** `auto`: hoja en pantallas de menos de 640 px y ventana centrada en el resto. */
@@ -83,6 +90,9 @@ function Panel({
   description,
   children,
   actions,
+  headerActions,
+  showClose,
+  closeLabel = "Close",
   origin: originRef,
   presentation = "auto",
   width = 440,
@@ -267,7 +277,9 @@ function Panel({
         already ??
         c?.querySelector<HTMLElement>("[data-autofocus]") ??
         (c?.querySelector(".mochi-dialog__body") ? focusables(c.querySelector(".mochi-dialog__body") as HTMLElement)[0] : undefined) ??
-        (c ? focusables(c)[0] : undefined) ??
+        // los botones de abajo antes que los de la cabecera; y si no hay más que estos, la propia
+        // ventana (la X o el «…» no son por donde se empieza)
+        (c?.querySelector(".mochi-dialog__actions") ? focusables(c.querySelector(".mochi-dialog__actions") as HTMLElement)[0] : undefined) ??
         shape.current;
       // si se reabre mientras se cerraba, aún es inerte: así no se podría enfocar nada dentro
       if (shape.current) (shape.current as HTMLElement & { inert?: boolean }).inert = false;
@@ -362,9 +374,21 @@ function Panel({
         <div ref={setContentEl} className="mochi-dialog__content" style={{ width: W, maxHeight: maxH }}>
           <div className="mochi-dialog__grab" onPointerDown={onGrabDown} onPointerMove={onGrabMove} onPointerUp={onGrabUp} onPointerCancel={onGrabUp}>
             {sheet ? <span className="mochi-dialog__handle" aria-hidden="true" /> : null}
-            <h2 id={titleId} className="mochi-dialog__title">
-              {title}
-            </h2>
+            <div className="mochi-dialog__head">
+              <h2 id={titleId} className="mochi-dialog__title">
+                {title}
+              </h2>
+              {headerActions || showClose ? (
+                <div className="mochi-dialog__tools">
+                  {headerActions}
+                  {showClose ? (
+                    <button type="button" className="mochi-dialog__close" aria-label={closeLabel} onClick={() => onOpenChange(false)}>
+                      <CloseIcon size={20} />
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
             {description ? (
               <p id={descId} className="mochi-dialog__desc">
                 {description}

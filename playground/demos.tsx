@@ -1,8 +1,13 @@
 // Demos conectadas de cada componente. Las usan la portada (todas juntas) y la página de cada
 // componente. Sirven también como ejemplo de uso.
-import { useEffect, useRef, useState } from "react";
+import { forwardRef, useEffect, useMemo, useRef, useState, type AnchorHTMLAttributes } from "react";
 import {
   type MenuEntry,
+  type BottomNavItem,
+  BottomNav,
+  CheckCircleIcon,
+  FileIcon,
+  SearchIcon,
   Avatar,
   Badge,
   TextArea,
@@ -1521,5 +1526,102 @@ export function VotesDemo() {
         </li>
       ))}
     </ul>
+  );
+}
+
+// ---------------------------------------------------------------------------------------
+// Navegación inferior y cabecera de la ventana
+
+const TABS: BottomNavItem[] = [
+  { href: "#feed", label: "Feed", icon: <CheckCircleIcon />, count: 3, countLabel: "3 to review" },
+  { href: "#designs", label: "Designs", icon: <FileIcon /> },
+  { href: "#search", label: "Search", icon: <SearchIcon /> },
+  { href: "#team", label: "Team", icon: <UserPlusIcon /> },
+];
+
+/** Un enlace que no navega (en el sitio de pruebas cambiaría de página): marca su opción. Hace de `Link`. */
+function useDemoLink(go: (href: string) => void) {
+  return useMemo(
+    () =>
+      forwardRef<HTMLAnchorElement, AnchorHTMLAttributes<HTMLAnchorElement>>(function DemoLink({ href, onClick, ...rest }, ref) {
+        return (
+          <a
+            ref={ref}
+            href={href}
+            {...rest}
+            onClick={e => {
+              e.preventDefault();
+              if (href) go(href);
+              onClick?.(e);
+            }}
+          />
+        );
+      }),
+    [go],
+  );
+}
+
+/** Dentro de un marco de móvil: el indicador viaja a la opción pulsada; «None» quita la actual. */
+export function BottomNavDemo({ variant = "indicator" }: { variant?: "indicator" | "bubble" }) {
+  const [current, setCurrent] = useState<string | null>("#feed");
+  const Link = useDemoLink(setCurrent);
+  return (
+    <div className="stage col">
+      <div className="phone" data-variant={variant}>
+        <div className="phone__screen">
+          <span className="hint">{current ? `Page: ${current.slice(1)}` : "A page outside the tabs"}</span>
+        </div>
+        <BottomNav
+          aria-label={variant === "bubble" ? "Main (bubble)" : "Main"}
+          items={TABS}
+          current={current}
+          as={Link}
+          variant={variant}
+          placement="inline"
+          action={
+            <Button size="lg" iconOnly aria-label="Create" onClick={() => toast("Create")}>
+              <PlusIcon size={22} />
+            </Button>
+          }
+        />
+      </div>
+      <Button variant="surface" size="sm" onClick={() => setCurrent(null)}>
+        None
+      </Button>
+    </div>
+  );
+}
+
+/** La ficha de un diseño: un menú «…» y la X en la cabecera; sin botones abajo. */
+export function DialogHeaderDemo() {
+  const [open, setOpen] = useState(false);
+  const origin = useRef<HTMLButtonElement>(null);
+  const items = useProjectActions(() => {
+    setOpen(false);
+    toast("Design deleted");
+  });
+  return (
+    <div className="stage">
+      <Button ref={origin} variant="surface" onClick={() => setOpen(true)}>
+        Open design
+      </Button>
+      <Dialog
+        open={open}
+        onOpenChange={setOpen}
+        origin={origin}
+        title="Night Drive cover"
+        description="Uploaded by Ada · 2 hours ago"
+        showClose
+        headerActions={
+          <Menu items={items} placement="bottom-end">
+            <Button variant="surface" size="sm" iconOnly aria-label="Design actions">
+              <MoreIcon size={20} />
+            </Button>
+          </Menu>
+        }
+      >
+        <div className="design-art" aria-hidden="true" />
+      </Dialog>
+    </div>
   );
 }

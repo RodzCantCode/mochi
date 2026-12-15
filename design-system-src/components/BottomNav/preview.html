@@ -1,0 +1,38 @@
+<!-- @dsCard group="Navegación" height=230 subtitle="el indicador viaja; abajo, la burbuja" -->
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>BottomNav</title>
+<style>
+  html, body { margin: 0; height: 100%; background: var(--mochi-canvas); }
+  #root { min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; font: var(--mochi-text-body); color: var(--mochi-on-canvas); }
+  #root > * { width: 100%; max-width: 420px; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+  var M = window.Mochi, h = React.createElement, useState = React.useState, useEffect = React.useEffect;
+  var ITEMS = [
+    { href: "#feed", label: "Feed", icon: h(M.CheckCircleIcon), count: 3 },
+    { href: "#designs", label: "Designs", icon: h(M.FileIcon) },
+    { href: "#search", label: "Search", icon: h(M.SearchIcon) },
+    { href: "#team", label: "Team", icon: h(M.UserPlusIcon) },
+  ];
+  function Demo() {
+    var s = useState(0), i = s[0], setI = s[1];
+    // la actual cambia sola en bucle
+    useEffect(function () {
+      var t = setInterval(function () { setI(function (x) { return (x + 1) % ITEMS.length; }); }, 1300);
+      return function () { clearInterval(t); };
+    }, []);
+    var plus = h(M.Button, { size: "lg", iconOnly: true, "aria-label": "Create" }, h(M.PlusIcon, { size: 22 }));
+    return h(React.Fragment, null,
+      h(M.BottomNav, { "aria-label": "Main", items: ITEMS, current: ITEMS[i].href, placement: "inline", action: plus }),
+      h(M.BottomNav, { "aria-label": "Main (bubble)", variant: "bubble", items: ITEMS, current: ITEMS[(i + 2) % ITEMS.length].href, placement: "inline" }));
+  }
+  ReactDOM.createRoot(document.getElementById("root")).render(h(Demo));
+</script>
+</body>
+</html>

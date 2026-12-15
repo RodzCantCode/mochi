@@ -8,6 +8,7 @@ Funciona en **Next.js** y **Astro** (como isla de React). Solo depende de React 
 | --- | --- |
 | `Button` | Normal → cargando (se encoge a círculo en su sitio, sin mover lo de al lado) → hecho (el check se dibuja). `useButtonStatus` lo gestiona solo. `variant="danger"` para acciones destructivas; `iconOnly` para un botón redondo con solo un icono; `fullWidth` para que ocupe el ancho de su contenedor (en móvil; dos en una fila se lo reparten). |
 | `LinkButton` | El mismo botón cuando lleva a otra página: un enlace de verdad (`href`), con la misma forma y pulsación. Con `as`, el enlace del framework (p. ej. `Link` de Next.js). Sin JavaScript (Astro sin isla) se ve, mide y se hunde al pulsarlo igual. |
+| `BottomNav` | La navegación inferior del móvil: una píldora con las secciones (enlaces, también el `Link` del framework) y un indicador que viaja a la actual estirándose. Contadores, ninguna actual, una acción aparte en círculo y estilo «burbuja». Fija abajo, sobre la zona segura del iPhone. |
 | `Menu`, `ContextMenu` | El botón «…» se transforma en el menú; también con clic derecho o pulsación larga. Se coloca solo para no salirse de la ventana. |
 | `Switch` | Interruptor cuya bolita se estira al cambiar: cada borde va en su propio muelle. |
 | `ToggleGroup` | Botones que se marcan y desmarcan, con selección múltiple (motivos, filtros): el tono marcado crece desde el centro y el check se dibuja delante del texto. |
@@ -20,7 +21,7 @@ Funciona en **Next.js** y **Astro** (como isla de React). Solo depende de React 
 | `MediaPlayer` | Island compacta que se abre en reproductor: play/pausa que se transforma y barra arrastrable (`Scrubber`). |
 | `ChartCard`, `LineChart` | La línea se dibuja sola; tooltip con puntero o flechas; la cifra cuenta hasta su valor. |
 | `CommandPalette` | Paleta ⌘K: filtra al escribir, el resaltado se desliza, Enter ejecuta, Esc cierra. `useCommandK`, `Kbd` y `CommandPaletteTrigger` incluidos. |
-| `Dialog` | Ventana que crece desde el botón que la abre y vuelve a él; en pantallas estrechas, hoja que sube desde abajo y se cierra arrastrándola. |
+| `Dialog` | Ventana que crece desde el botón que la abre y vuelve a él; en pantallas estrechas, hoja que sube desde abajo y se cierra arrastrándola. Admite botones en la cabecera (`headerActions`, p. ej. un menú «…») y una X de cerrar (`showClose`). |
 | `Popover` | Panel flotante con contenido libre: el botón se transforma en el panel y vuelve a él. Tab puede salir de él; en pantallas estrechas es una hoja desde abajo. |
 | `Drawer` | Panel lateral de toda la altura que entra desde un borde; se cierra arrastrándolo hacia su borde, con Esc, con la X o tocando fuera. |
 | `Tooltip` | Etiqueta que sale del elemento al pasar el ratón o al enfocarlo; al pasar a otro elemento, viaja hasta él. No aparece en táctil. |
@@ -80,7 +81,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 Los componentes ya llevan `"use client"`: se usan directamente desde componentes de servidor, con tres salvedades:
 
 - **Los que reciben funciones** (`onOpenChange`, `onSelect`, `onReorder`…: `Dialog`, `Drawer`, `Menu`, `ContextMenu`, `CommandPalette`, `ReorderList`) van dentro de un archivo tuyo con `"use client"`: un componente de servidor no puede pasar funciones a uno de cliente.
-- **`LinkButton as={Link}`**: en Next.js 16, el `Link` importado en un componente de servidor es una función y la compilación falla. Úsalo desde un archivo con `"use client"`, o reexporta `Link` desde uno (`"use client"; import Link from "next/link"; export default Link;`) e importa ese.
+- **`LinkButton as={Link}`** (y `BottomNav as={Link}`): en Next.js 16, el `Link` importado en un componente de servidor es una función y la compilación falla. Úsalo desde un archivo con `"use client"`, o reexporta `Link` desde uno (`"use client"; import Link from "next/link"; export default Link;`) e importa ese.
 - **Con webpack** (Next.js 14, o 16 con `--webpack`), importar un componente desde un componente de servidor envía la librería entera al navegador (41,6 kB comprimido en vez de 4,9). Se evita con `experimental: { optimizePackageImports: ["mochi-ui"] }` en `next.config`. Con Turbopack no hace falta.
 
 ### Astro

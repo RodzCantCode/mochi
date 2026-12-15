@@ -460,6 +460,131 @@ button.mochi-morph[aria-disabled="true"] { cursor: default; }
   cursor: default;
 }
 
+/* ---------------------------------------------------------------- navegación inferior */
+
+/* Fija abajo y centrada, por encima de la zona segura del iPhone; sin transformaciones propias
+   (una transformación en ella o en algo que la contenga la despegaría de la pantalla en iOS) */
+.mochi-bottomnav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-family: var(--mochi-font-sans);
+}
+.mochi-bottomnav[data-placement="fixed"] {
+  position: fixed;
+  z-index: 900;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 0 max(16px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+  pointer-events: none;
+}
+.mochi-bottomnav[data-placement="fixed"] > * { pointer-events: auto; }
+.mochi-bottomnav__pill {
+  position: relative;
+  flex: 0 1 auto;
+  width: calc(var(--mochi-bottomnav-n) * 76px + 8px);
+  min-width: 0;
+  height: 56px;
+  padding: 4px;
+  border-radius: 9999px;
+  background: var(--mochi-solid);
+  color: var(--mochi-on-solid-muted);
+  box-shadow: inset 0 0 0 1px var(--mochi-solid-border), var(--mochi-shadow-surface);
+  -webkit-tap-highlight-color: transparent;
+}
+.mochi-bottomnav__list { display: flex; height: 100%; margin: 0; padding: 0; list-style: none; }
+.mochi-bottomnav__cell { flex: 1 1 0; min-width: 0; display: flex; }
+.mochi-bottomnav__item {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 0 4px;
+  border-radius: 9999px;
+  color: inherit;
+  text-decoration: none;
+  transition: transform var(--mochi-duration-snappy) var(--mochi-ease-snappy);
+}
+/* la actual no se hunde: su copia de encima no lo haría y se verían dobles */
+.mochi-bottomnav__list .mochi-bottomnav__item:not([aria-current="page"]):active { transform: scale(0.94); transition-duration: var(--mochi-duration-press); transition-timing-function: var(--mochi-ease-press); }
+.mochi-bottomnav__item:focus-visible { outline: 2px solid var(--mochi-focus-ring); outline-offset: -2px; }
+.mochi-bottomnav__icon { position: relative; display: grid; place-items: center; height: 22px; }
+.mochi-bottomnav__icon svg { width: 22px; height: 22px; }
+.mochi-bottomnav__label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 520 11px/14px var(--mochi-font-sans);
+  letter-spacing: 0;
+}
+.mochi-bottomnav__count {
+  position: absolute;
+  left: calc(50% + 6px);
+  top: -5px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 9999px;
+  background: var(--mochi-accent);
+  color: var(--mochi-on-accent);
+  font: 640 10px/16px var(--mochi-font-sans);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.mochi-bottomnav__indicator {
+  position: absolute;
+  z-index: 0;
+  left: 0;
+  top: 4px;
+  bottom: 4px;
+  border-radius: 9999px;
+  background: var(--mochi-thumb);
+  box-shadow: var(--mochi-shadow-thumb);
+  visibility: hidden;
+}
+.mochi-bottomnav__hi {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: flex;
+  padding: 4px;
+  pointer-events: none;
+  color: var(--mochi-on-thumb);
+  /* oculta hasta que JavaScript la recorta a la forma del indicador */
+  clip-path: inset(50%);
+}
+.mochi-bottomnav__hi .mochi-bottomnav__item { transition: none; }
+/* antes de JavaScript (o sin él) no hay indicador: la actual se marca en su propia opción */
+.mochi-bottomnav__indicator:not([style]) ~ .mochi-bottomnav__list .mochi-bottomnav__item[aria-current="page"] {
+  background: var(--mochi-thumb);
+  color: var(--mochi-on-thumb);
+  box-shadow: var(--mochi-shadow-thumb);
+}
+/* burbuja: del tono de la píldora, levantada solo con sombra; icono en acento y nombre en negrita.
+   Su tono, `--mochi-bottomnav-bubble` (por defecto un 9 % más claro que la píldora), se puede
+   redefinir en :root o donde sea; sin JavaScript, la actual se ve igual que con él */
+.mochi-bottomnav[data-variant="bubble"] {
+  --mochi-bottomnav-lift: inset 0 0 0 1px var(--mochi-solid-border), 0 1px 2px rgba(0, 0, 0, 0.16), 0 4px 10px rgba(0, 0, 0, 0.12), 0 10px 24px -6px rgba(0, 0, 0, 0.18);
+}
+.mochi-bottomnav[data-variant="bubble"] .mochi-bottomnav__indicator,
+.mochi-bottomnav[data-variant="bubble"] .mochi-bottomnav__indicator:not([style]) ~ .mochi-bottomnav__list .mochi-bottomnav__item[aria-current="page"] {
+  background: var(--mochi-bottomnav-bubble, color-mix(in srgb, var(--mochi-on-solid) 9%, var(--mochi-solid)));
+  box-shadow: var(--mochi-bottomnav-lift);
+}
+.mochi-bottomnav[data-variant="bubble"] .mochi-bottomnav__hi,
+.mochi-bottomnav[data-variant="bubble"] .mochi-bottomnav__indicator:not([style]) ~ .mochi-bottomnav__list .mochi-bottomnav__item[aria-current="page"] { color: var(--mochi-on-solid); }
+.mochi-bottomnav[data-variant="bubble"] :is(.mochi-bottomnav__hi, .mochi-bottomnav__indicator:not([style]) ~ .mochi-bottomnav__list [aria-current="page"]) .mochi-bottomnav__icon { color: var(--mochi-accent); }
+.mochi-bottomnav[data-variant="bubble"] :is(.mochi-bottomnav__hi, .mochi-bottomnav__indicator:not([style]) ~ .mochi-bottomnav__list [aria-current="page"]) .mochi-bottomnav__label { font-weight: 680; }
+.mochi-bottomnav__action { flex: none; display: flex; }
+
 /* ---------------------------------------------------------------- slider */
 
 .mochi-slider {
@@ -1395,7 +1520,11 @@ button.mochi-morph[aria-disabled="true"] { cursor: default; }
   border-radius: 9999px;
   background: color-mix(in srgb, var(--mochi-on-surface) 18%, transparent);
 }
-.mochi-dialog__title { margin: 0; font: 620 20px/26px var(--mochi-font-sans); letter-spacing: -0.02em; }
+.mochi-dialog__head { display: flex; align-items: flex-start; gap: 12px; }
+.mochi-dialog__title { flex: 1; min-width: 0; margin: 0; font: 620 20px/26px var(--mochi-font-sans); letter-spacing: -0.02em; }
+/* a la altura de la primera línea del título (lo más alto sobresale por igual arriba y abajo) y
+   pegados al borde: el círculo de la X queda alineado con el relleno de la ventana */
+.mochi-dialog__tools { flex: none; display: flex; align-items: center; gap: 4px; height: 26px; margin-right: -10px; }
 .mochi-dialog__desc { margin: 8px 0 0; font: var(--mochi-text-body); color: var(--mochi-on-surface-muted); }
 /* ocupa también el margen de los lados: al desplazarse no recorta el anillo de foco de los campos */
 .mochi-dialog__body {
@@ -1627,7 +1756,8 @@ button.mochi-morph[aria-disabled="true"] { cursor: default; }
   padding: 0 calc(16px + var(--mochi-drawer-r)) 0 calc(24px + var(--mochi-drawer-l));
 }
 .mochi-drawer__title { flex: 1; min-width: 0; margin: 6px 0 0; font: 620 20px/26px var(--mochi-font-sans); letter-spacing: -0.02em; }
-.mochi-drawer__close {
+.mochi-drawer__close,
+.mochi-dialog__close {
   display: grid;
   place-items: center;
   flex: none;
@@ -1643,8 +1773,8 @@ button.mochi-morph[aria-disabled="true"] { cursor: default; }
   transition: background-color 120ms linear, color 120ms linear;
   -webkit-tap-highlight-color: transparent;
 }
-@media (hover: hover) { .mochi-drawer__close:hover { background: var(--mochi-surface-border); color: var(--mochi-on-surface); } }
-.mochi-drawer__close:focus-visible { outline: 2px solid var(--mochi-focus-ring); outline-offset: -2px; }
+@media (hover: hover) { :is(.mochi-drawer__close, .mochi-dialog__close):hover { background: var(--mochi-surface-border); color: var(--mochi-on-surface); } }
+:is(.mochi-drawer__close, .mochi-dialog__close):focus-visible { outline: 2px solid var(--mochi-focus-ring); outline-offset: -2px; }
 .mochi-drawer__desc { margin: 8px 0 0; padding: 0 calc(24px + var(--mochi-drawer-r)) 0 calc(24px + var(--mochi-drawer-l)); font: var(--mochi-text-body); color: var(--mochi-on-surface-muted); }
 .mochi-drawer__body {
   flex: 1;
@@ -1748,6 +1878,8 @@ button.mochi-morph[aria-disabled="true"] { cursor: default; }
   .mochi-button:not([data-measured]) { transition: none; }
   .mochi-avatar[data-state="loaded"] .mochi-avatar__img,
   .mochi-avatar[data-state="loaded"] .mochi-avatar__initials { transition: none; }
+  .mochi-bottomnav__item,
+  .mochi-bottomnav__list .mochi-bottomnav__item:active { transition: none; transform: none; }
   .mochi-skeleton { animation: none; background-image: none; }
   /* lo indeterminado se queda quieto y respira */
   .mochi-progress[data-state="indeterminate"] .mochi-progress__bar,
@@ -1783,7 +1915,13 @@ button.mochi-morph[aria-disabled="true"] { cursor: default; }
   .mochi-drawer,
   .mochi-toast,
   .mochi-badge,
-  .mochi-avatar { outline: 1px solid CanvasText; outline-offset: -1px; }
+  .mochi-avatar,
+  .mochi-bottomnav__pill { outline: 1px solid CanvasText; outline-offset: -1px; }
+  .mochi-bottomnav__hi .mochi-bottomnav__item { forced-color-adjust: none; color: HighlightText; }
+  /* la burbuja también: su tono y su icono en acento mandarían sobre los del sistema */
+  .mochi-bottomnav[data-variant="bubble"] .mochi-bottomnav__indicator { background: Highlight; box-shadow: none; }
+  .mochi-bottomnav[data-variant="bubble"] .mochi-bottomnav__hi .mochi-bottomnav__item,
+  .mochi-bottomnav[data-variant="bubble"] :is(.mochi-bottomnav__hi, .mochi-bottomnav__indicator:not([style]) ~ .mochi-bottomnav__list [aria-current="page"]) .mochi-bottomnav__icon { color: HighlightText; }
   /* los que están marcados, en los colores de resaltado del sistema */
   .mochi-toggle[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
   .mochi-toggle[aria-pressed="true"] .mochi-swap__layer { color: HighlightText !important; }
@@ -1809,6 +1947,7 @@ button.mochi-morph[aria-disabled="true"] { cursor: default; }
   .mochi-switch[data-state="on"] .mochi-switch__track { forced-color-adjust: none; background: Highlight !important; }
   .mochi-switch[data-state="on"] .mochi-switch__knob { background: HighlightText; }
   .mochi-seg__indicator,
+  .mochi-bottomnav__indicator,
   .mochi-slider__fill,
   .mochi-menu__highlight,
   .mochi-cmdk__highlight { forced-color-adjust: none; background: Highlight; }

@@ -1,7 +1,13 @@
 // Casos límite de las superposiciones para las pruebas de interacción (test/e2e.mjs). No salen
 // en el menú del sitio: se abren con #/_cases/<nombre>.
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { forwardRef, useEffect, useMemo, useRef, useState, type AnchorHTMLAttributes, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import {
+  BottomNav,
+  CheckCircleIcon,
+  FileIcon,
+  PlusIcon,
+  SearchIcon,
   Button,
   ChartCard,
   Checkbox,
@@ -330,6 +336,103 @@ function FullNarrow() {
   );
 }
 
+/**
+ * En el móvil, la página es más ancha que la pantalla (un bloque de 466 px, hasta pulsar
+ * «Settle»): el navegador agranda `innerWidth` y, al volver, no avisa. La hoja tiene que salir
+ * del ancho de la pantalla igualmente, y el bloqueo de desplazamiento no debe compensar una barra
+ * que no existe.
+ */
+function ViewportLate() {
+  const [wide, setWide] = useState(true);
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="stage col">
+      {wide ? createPortal(<div id="vl-wide" style={{ position: "absolute", left: 0, top: 0, width: 466, height: 10 }} />, document.body) : null}
+      <Button id="vl-open" onClick={() => setOpen(true)}>
+        Open sheet
+      </Button>
+      <Button id="vl-settle" variant="surface" onClick={() => setWide(false)}>
+        Settle
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen} title="Late viewport">
+        Body
+      </Dialog>
+    </div>
+  );
+}
+
+/**
+ * La navegación inferior fija de verdad, sobre una página larga, con `viewport-fit=cover` (para la
+ * zona segura del iPhone) mientras está abierto el caso. Su enlace es una función que no pasa la
+ * ref (como un `Link` envuelto) y no navega: marca su opción. «Add team» añade una opción y la
+ * marca en la misma actualización.
+ */
+function BottomNavFixed() {
+  const [tab, setTab] = useState("/feed");
+  const [team, setTeam] = useState(false);
+  useEffect(() => {
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+    const before = meta?.content;
+    if (meta) meta.content = `${before}, viewport-fit=cover`;
+    return () => {
+      if (meta && before !== undefined) meta.content = before;
+    };
+  }, []);
+  const Link = useMemo(
+    () =>
+      function CaseLink({ href, onClick, ...rest }: AnchorHTMLAttributes<HTMLAnchorElement>) {
+        return (
+          <a
+            href={href}
+            {...rest}
+            onClick={e => {
+              e.preventDefault();
+              if (href) setTab(href);
+              onClick?.(e);
+            }}
+          />
+        );
+      },
+    [],
+  );
+  return (
+    <div className="stage col" style={{ alignItems: "stretch" }}>
+      <Button
+        id="bn-add"
+        variant="surface"
+        size="sm"
+        onClick={() => {
+          setTeam(true);
+          setTab("/team");
+        }}
+      >
+        Add team
+      </Button>
+      {Array.from({ length: 30 }, (_, i) => (
+        <p key={i} className="hint">
+          Row {i + 1}
+        </p>
+      ))}
+      <BottomNav
+        aria-label="Main"
+        current={tab}
+        as={Link}
+        items={[
+          { href: "/feed", label: "Feed", icon: <CheckCircleIcon />, count: 120 },
+          { href: "/designs", label: "Designs", icon: <FileIcon /> },
+          { href: "/search", label: "Search", icon: <SearchIcon /> },
+          ...(team ? [{ href: "/team", label: "Team", icon: <PlusIcon /> }] : []),
+        ]}
+        action={
+          <Button size="lg" iconOnly aria-label="Create">
+            <PlusIcon size={22} />
+          </Button>
+        }
+      />
+    </div>
+  );
+}
+
 /** Valores que no son un número (0/0), pasos decimales y controles desactivados. */
 function OddValues() {
   const [v, setV] = useState(Number.NaN);
@@ -497,6 +600,8 @@ const CASES: Record<string, () => ReactNode> = {
   "forms-reset": () => <FormsReset />,
   "new-forms": () => <NewFormsReset />,
   "full-narrow": () => <FullNarrow />,
+  "viewport-late": () => <ViewportLate />,
+  "bottom-nav-fixed": () => <BottomNavFixed />,
   "odd-values": () => <OddValues />,
   layers: () => <Layers />,
   "reorder-remount": () => <ReorderRemount />,

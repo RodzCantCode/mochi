@@ -132,6 +132,9 @@ móvil necesitan la isla.
 - La personalización es solo elegir entre los tipos.
 - Notificaciones en la propia sidebar, en la zona de arriba, separadas de las secciones.
 - Trabajo en dos pasos: primero la sidebar (con móvil en `Drawer`), después la píldora inferior.
+  Cambió el 2026-12-01: el usuario quiso la píldora ya para `phsport-app` (lo transmitió esa
+  sesión) y se hizo antes, sin bocetos propios, con su dirección visual (incluido el estilo
+  «burbuja»); el usuario la revisa antes de subirla.
 
 ## Decisiones de Claude (revisables)
 
@@ -154,9 +157,10 @@ móvil necesitan la isla.
 
 ## Fuera de alcance
 
-- **Píldora inferior para móvil**: componente propio, con su propia conversación y bocetos.
-  Cuando exista, la sidebar la usará sola si hay 5 opciones de primer nivel o menos y ninguna
-  tiene subopciones.
+- **Píldora inferior para móvil**: ya existe como componente propio, `BottomNav` (2026-12-01,
+  pedida para `phsport-app` antes que la sidebar; ver «Decisiones tomadas»). La sidebar la
+  usará sola si hay 5 opciones de primer nivel o menos y ninguna tiene subopciones; su forma de
+  definir las opciones (`href`, `label`, `icon`, contador, `as`) es la misma.
 - **Lista de notificaciones** (cada aviso con icono, texto, hora, marcar como leído): componente
   aparte, para más adelante. La sidebar solo da el sitio (zona de arriba).
 - Anchos, colores o radios a medida; sidebar a la derecha; más de un nivel de subopciones.

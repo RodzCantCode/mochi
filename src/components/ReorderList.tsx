@@ -12,6 +12,7 @@ import { prefersReducedMotion } from "../motion/reducedMotion.js";
 import { springs } from "../tokens.js";
 import { useIsoLayoutEffect } from "../internal/useIsoLayoutEffect.js";
 import { cx } from "../internal/cx.js";
+import { viewportSize } from "../internal/overlay.js";
 import { GripIcon } from "../icons/index.js";
 
 export interface ReorderMessages {
@@ -189,7 +190,7 @@ export function ReorderList<T>({ items, getKey, getLabel, onReorder, renderItem,
       pointer.current = null;
       return;
     }
-    const r = p.container ? p.container.getBoundingClientRect() : { top: 0, bottom: window.innerHeight };
+    const r = p.container ? p.container.getBoundingClientRect() : { top: 0, bottom: viewportSize().h };
     const k = p.lastY < r.top + EDGE ? -(1 - (p.lastY - r.top) / EDGE) : p.lastY > r.bottom - EDGE ? 1 - (r.bottom - p.lastY) / EDGE : 0;
     if (k) {
       const by = Math.max(-1, Math.min(1, k)) * SCROLL_MAX;
