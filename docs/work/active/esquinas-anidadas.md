@@ -1,10 +1,10 @@
 # Esquinas anidadas (radio concéntrico)
 
-> **Actualizado:** 2026-12-08. La regla es un principio de Mochi (guía del sistema de diseño,
-> «Esquinas anidadas»), el radio de dentro se calcula desde los valores del sistema y todo lo
-> auditado cumple, también la decisión del usuario para las píldoras (opción A, 2026-12-07). Falta
-> que el usuario lo dé por bueno, guardarlo en git y juntarlo con el trabajo de la carpeta
-> principal (ver «Bloqueos»). Nada publicado ni subido.
+> **Actualizado:** 2026-12-15. Terminada y en la 0.5.0, aprobada por el usuario. La regla es un
+> principio de Mochi (guía del sistema de diseño, «Esquinas anidadas»), el radio de dentro se
+> calcula desde los valores del sistema y todo lo auditado cumple. Queda una cosa por decir al
+> usuario: que los campos de texto, los selectores y los avatares siguen redondos lo decidió la
+> sesión que hizo el trabajo, no él.
 
 ## Objetivo
 
@@ -144,10 +144,5 @@ Primera tanda (2026-12-04):
 
 ## Bloqueos
 
-- **Juntar con el trabajo de la carpeta principal** (sin guardar el 2026-12-08: `BottomNav`, botones
-  y X en la cabecera del `Dialog`, marco de móvil del ejemplo, más pruebas). Probado en una copia
-  aparte con los dos trabajos juntos (ver «Verificación»): todo encaja salvo el final de
-  `test/e2e.mjs`, donde los dos añadieron un bloque en el mismo sitio (se quedan los dos). La X
-  nueva del `Dialog` comparte la regla CSS con la del panel lateral, así que ya hereda
-  `radius-xl-control`; su ficha dice «círculo de 40 px» y habrá que cambiarlo al juntar. Hace
-  falta decidir el orden: guardar cada trabajo en git y juntarlos (lo decide el usuario).
+Ninguno. El 2026-12-15 se juntó con el trabajo de la carpeta principal (`46a522d`): chocaban
+solo dos bloques nuevos al final de `test/e2e.mjs`, y se quedaron los dos.

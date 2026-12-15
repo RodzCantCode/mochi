@@ -1,9 +1,10 @@
 # Siguientes componentes de Mochi
 
-> **Actualizado:** 2026-12-01. Para una 0.5.0, pedida por `phsport-app` (sin subir; ver «Próximos
-> pasos»): la navegación inferior (`BottomNav`), botones en la cabecera de `Dialog` y el arreglo
+> **Actualizado:** 2026-12-15. La 0.5.0, aprobada por el usuario y subida a GitHub (etiqueta
+> `v0.5.0`): la navegación inferior (`BottomNav`), botones en la cabecera de `Dialog`, el arreglo
 > del ancho de pantalla en el móvil (la hoja, y lo demás que se abre encima, podía salir más
-> ancha que la pantalla), preparado antes como 0.4.1.
+> ancha que la pantalla), las [esquinas anidadas](esquinas-anidadas.md) y la distancia de
+> `Tooltip` (`offset`).
 > Antes, encargo de `phsport-app` para la 0.4.0 (botón a todo el ancho,
 > campo de varias líneas, botones que se marcan, etiqueta de estado y avatar): hecho, probado y
 > subido a GitHub como la 0.4.0 (etiqueta `v0.4.0`, aprobado por el usuario). Antes,
@@ -367,7 +368,7 @@ interacción en verde y su ficha publicada en el sistema de diseño.
   Cada uno con su página en el sitio de pruebas (y la ventana de revisión de la app montada con
   ellos en «Text area»), pruebas y ficha en `design-system-src/components/`. El mensaje bajo el
   campo pasó a `src/internal/fieldMessage.tsx` para que lo compartan `TextField` y `TextArea`.
-- **Ancho de pantalla en el móvil (2026-12-01, preparado como 0.4.1; va en la 0.5.0 si no sale antes):** `phsport-app` vio la
+- **Ancho de pantalla en el móvil (2026-12-01, preparado como 0.4.1; salió en la 0.5.0):** `phsport-app` vio la
   ficha (un `Dialog`) salir en hoja de 450 px en una pantalla de 390, cortada por la derecha, al
   abrirse justo tras navegar. Causa: en el móvil, mientras la página es más ancha que la
   pantalla, el navegador agranda `innerWidth` e `innerHeight` en la misma proporción (medido en
@@ -377,8 +378,8 @@ interacción en verde y su ficha publicada en el sistema de diseño.
   `viewportSize()` en `src/internal/overlay.ts`, que usan ventana, hoja, paneles, menús,
   selector, tooltip y la lista que se reordena, y un bloqueo que compensa lo que mide (ver
   «Decisiones tomadas»). En la app hay dos rodeos (un `resize` falso al abrir y
-  `html { padding-right: 0 !important }`) que se quitan al instalar la 0.4.1.
-- **0.5.0, pedida por `phsport-app` (2026-12-01, sin subir):** el usuario aprobó en esa sesión
+  `html { padding-right: 0 !important }`) que se quitan al instalar la 0.5.0.
+- **0.5.0, pedida por `phsport-app` (2026-12-01; subida el 2026-12-15):** el usuario aprobó en esa sesión
   rehacer la app entera con Mochi, y esa sesión pidió lo que solo puede hacer Mochi:
   - `BottomNav`: la navegación inferior del móvil, adelantada a la sidebar (ver
     [sidebar.md](sidebar.md#decisiones-tomadas-con-el-usuario)). Enlaces con icono, nombre y
@@ -387,7 +388,9 @@ interacción en verde y su ficha publicada en el sistema de diseño.
     sitio de pruebas (grupo nuevo «Navegación») y caso oculto `#/_cases/bottom-nav-fixed`.
   - `Dialog`: `headerActions` (p. ej. un `Menu` «…» junto al título) y `showClose` (la X, la
     misma que la del panel lateral). El foco al abrir ya no puede caer en la cabecera.
-  - El arreglo del ancho de pantalla en el móvil (el punto siguiente).
+  - El arreglo del ancho de pantalla en el móvil (el punto anterior).
+  - `Tooltip`: `offset`, la distancia en px entre el globo y lo que explica (8 si no se dice).
+    La barra lateral de la app plegada necesita 20, para que el globo salga fuera de su placa.
   La sidebar sigue esperando el visto bueno del usuario a su diseño.
 - **Plan acordado:** pulir Mochi aquí antes de integrarlo en `phsport-app` (en una sesión aparte
   en esa carpeta; el mensaje para arrancarla se le dio al usuario en el chat).
@@ -586,6 +589,16 @@ interacción en verde y su ficha publicada en el sistema de diseño.
   comprobador lo inserta ahora con una función.
 
 ## Verificación realizada
+
+El 2026-12-15, la 0.5.0 entera, antes de subirla (todo lo de diciembre junto, con las esquinas
+anidadas y `offset` en `Tooltip`):
+- `npm test`, `npm run typecheck` y `npm run design-system`, sin fallos; `npm run test:e2e`
+  379/379 en Chromium, y 379/379 en Chromium con React 18.3.1.
+- En WebKit, la primera pasada dio 364/367: las dos de velocidad constante del progreso (ya
+  fallaron una vez por lo mismo el 2026-12-01) y «abrir una sección de los ajustes no recorta la
+  tarjeta». El equipo iba cargado: 24 fotogramas en 0,7 s, la mitad de lo normal. Repetidas
+  aparte, 12 veces cada una, en esta versión y en la 0.4.0: ningún fallo, a 45 fotogramas.
+  Repetida la batería entera sin nada más en marcha: 367/367.
 
 El 2026-12-01, la 0.5.0 (antes de guardarla; incluye el arreglo del ancho de pantalla de abajo):
 - `npm run typecheck` sin errores; `npm test` 105/105; `npm run design-system` 58/58 (ficha nueva
@@ -877,11 +890,11 @@ Esperan decisión del usuario:
    las variables `--mochi-*` y la portada primero con `LinkButton`, midiendo el peso. Lo que
    falte en Mochi se apunta y se hace aquí.
 4. Integrar Mochi en `phsport-app` desde una sesión en esa carpeta (en marcha). Lo que pidió para
-   su pantalla de revisión de diseños está en la 0.4.0 (subida, etiqueta `v0.4.0`). La 0.5.0
-   (navegación inferior, cabecera de `Dialog` y el arreglo del ancho de pantalla) está hecha en
-   local: falta que el usuario la revise y apruebe aquí subirla y etiquetarla, y avisar a esa
-   sesión (que quitará sus dos rodeos del ancho). Si el arreglo sale antes como 0.4.1, está
-   guardado aparte.
+   su pantalla de revisión de diseños está en la 0.4.0 y la navegación inferior, la cabecera de
+   `Dialog`, el ancho de pantalla y la distancia de `Tooltip`, en la 0.5.0. Al instalarla, la app
+   quita sus dos rodeos del ancho. Ojo: los botones y las pestañas que vivan dentro de `Dialog`,
+   `Drawer`, `Popover` o `ChartCard` dejan de ser píldoras solos; las tarjetas propias de la app
+   tienen que fijar `--mochi-nested-radius`.
 5. Al cerrar la tarea: retirar este traspaso y mover lo permanente (la receta, la política de
    Radix) a documentación estable.
 

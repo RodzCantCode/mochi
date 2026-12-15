@@ -121,6 +121,24 @@ function MenuTooltip() {
   );
 }
 
+/** La separación del globo: la de siempre y una mayor (una barra de iconos con margen propio). */
+function TooltipOffset() {
+  return (
+    <div className="stage">
+      <Tooltip content="Default" side="right">
+        <Button id="to-default" variant="surface" size="sm">
+          8
+        </Button>
+      </Tooltip>
+      <Tooltip content="Further" side="right" offset={20}>
+        <Button id="to-20" variant="surface" size="sm">
+          20
+        </Button>
+      </Tooltip>
+    </div>
+  );
+}
+
 /** Formularios con casillas y radios: reinicio, desactivados y <fieldset disabled>. */
 function ChoiceForms() {
   const opts = [
@@ -617,6 +635,7 @@ const CASES: Record<string, () => ReactNode> = {
   "progress-edges": () => <ProgressEdges />,
   "skeleton-stale": () => <SkeletonStale />,
   "menu-tooltip": () => <MenuTooltip />,
+  "tooltip-offset": () => <TooltipOffset />,
   nested: () => <Nested innerDismissible />,
   "nested-locked": () => <Nested innerDismissible={false} />,
   veto: () => <Veto />,

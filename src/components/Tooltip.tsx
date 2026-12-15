@@ -43,6 +43,8 @@ export interface TooltipProps extends Omit<HTMLAttributes<HTMLElement>, "content
   children: ReactElement;
   /** Lado preferido; si no cabe, pasa al contrario. */
   side?: TooltipSide;
+  /** Separación entre el elemento y el globo, en px. */
+  offset?: number;
   /** Espera antes de aparecer con el ratón, en ms. */
   delay?: number;
   disabled?: boolean;
@@ -60,6 +62,7 @@ interface Owner {
   id: string;
   anchor: () => HTMLElement | null;
   side: () => TooltipSide;
+  offset: () => number;
   className: () => string | undefined;
   onHover: (over: boolean) => void;
   /** Otro tooltip se ha quedado el globo. */
@@ -193,7 +196,7 @@ function update(id: string) {
   if (!a || !a.isConnected) return;
   const r = a.getBoundingClientRect();
   const size = { w: inner.offsetWidth, h: inner.offsetHeight };
-  const p = placeTooltip({ x: r.left, y: r.top, w: r.width, h: r.height }, size, viewportSize(), current.owner.side());
+  const p = placeTooltip({ x: r.left, y: r.top, w: r.width, h: r.height }, size, viewportSize(), current.owner.side(), current.owner.offset());
   const t = now();
   const reduce = prefersReducedMotion();
   // si no se estaba viendo, aparece en su sitio; si se veía, viaja hasta el nuevo
@@ -241,7 +244,7 @@ const isWarm = () => current !== null || Date.now() < warmUntil;
 // Cada tooltip
 
 export const Tooltip = forwardRef<HTMLElement, TooltipProps>(function Tooltip(
-  { content, children, side = "top", delay = 500, disabled, bubbleClassName, ...outer },
+  { content, children, side = "top", offset = 8, delay = 500, disabled, bubbleClassName, ...outer },
   ref,
 ) {
   const [open, setOpen] = useState(false);
@@ -252,6 +255,8 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps>(function Tooltip(
   const hideTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const sideRef = useRef(side);
   sideRef.current = side;
+  const offsetRef = useRef(offset);
+  offsetRef.current = offset;
   const classRef = useRef(bubbleClassName);
   classRef.current = bubbleClassName;
 
@@ -280,6 +285,7 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps>(function Tooltip(
     id,
     anchor: () => trigger.current,
     side: () => sideRef.current,
+    offset: () => offsetRef.current,
     className: () => classRef.current,
     onHover: over => (over ? clearRef.current() : hideRef.current(true)),
     onReplaced: () => {

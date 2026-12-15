@@ -345,6 +345,18 @@ try {
   await page.keyboard.press("Escape");
   await sleep(400);
   check("tooltip: Esc lo cierra", (await page.locator('.mochi-tooltip[data-state="open"]').count()) === 0);
+  // la separación con el elemento: 8 px, o la que pida `offset`
+  await page.goto(URL_ + "#/_cases/tooltip-offset");
+  await sleep(500);
+  const tipGaps = [];
+  for (const id of ["to-default", "to-20"]) {
+    await page.mouse.move(5, 5);
+    await sleep(700);
+    await page.locator(`#${id}`).hover();
+    await sleep(1300);
+    tipGaps.push(await page.evaluate(i => document.querySelector(".mochi-tooltip").getBoundingClientRect().left - document.getElementById(i).getBoundingClientRect().right, id));
+  }
+  check("tooltip: deja 8 px con el elemento, o los que diga offset", Math.abs(tipGaps[0] - 8) < 1 && Math.abs(tipGaps[1] - 20) < 1, tipGaps.map(g => g.toFixed(1)).join(" y "));
 
   // --- selector
   await page.goto(URL_ + "#/select");
