@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { useSprings, now } from "../motion/useSprings.js";
 import { prefersReducedMotion } from "../motion/reducedMotion.js";
-import { springs, swap as SWAP } from "../tokens.js";
+import { radius, springs, swap as SWAP } from "../tokens.js";
 import { useControllable } from "../internal/useControllable.js";
 import { formatTime } from "../internal/format.js";
 import { useElementSize } from "../internal/useElementSize.js";
@@ -218,8 +218,11 @@ export interface MediaPlayerProps {
 // al hueco disponible hasta un máximo (344 abierto cabe en un móvil de 375 con márgenes de 16)
 const MAX_COMPACT = 232;
 const MAX_EXPANDED = 344;
-const compact = (w: number) => ({ w, h: 44, r: 22, art: { x: 8, y: 8, s: 28, r: 8 }, eq: { x: w - 26, y: 22, k: 1 } });
-const expanded = (w: number) => ({ w, h: 236, r: 32, art: { x: 20, y: 20, s: 64, r: 14 }, eq: { x: w - 34, y: 52, k: 1.3 } });
+// compacta: píldora de 44 con la carátula a 8 px (space-2); su radio anidado la hace un círculo
+const compact = (w: number) => ({ w, h: 44, r: 22, art: { x: 8, y: 8, s: 28, r: parseFloat(radius["radius-island-art"]) }, eq: { x: w - 26, y: 22, k: 1 } });
+// abierto: la carátula va a 20 px (space-5) de la esquina de radius-xl; su radio es el anidado,
+// calculado a partir de esos dos (ver «Esquinas anidadas» en la guía)
+const expanded = (w: number) => ({ w, h: 236, r: parseFloat(radius["radius-xl"]), art: { x: 20, y: 20, s: 64, r: parseFloat(radius["radius-player-art"]) }, eq: { x: w - 34, y: 52, k: 1.3 } });
 
 export function MediaPlayer(props: MediaPlayerProps) {
   const { title, artist, artwork, duration, onSeek, onPrevious, onNext, className } = props;

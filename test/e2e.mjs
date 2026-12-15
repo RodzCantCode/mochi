@@ -7,6 +7,7 @@ import { createServer } from "node:http";
 import { readFileSync, existsSync, mkdirSync, statSync } from "node:fs";
 import { join, extname } from "node:path";
 import { execSync } from "node:child_process";
+import { nestedRadius } from "../scripts/nested-radius.mjs";
 
 const ENGINE = process.env.E2E_BROWSER === "webkit" ? "webkit" : "chromium";
 // colores forzados y zonas seguras solo se pueden emular en Chromium
@@ -2579,6 +2580,120 @@ try {
     const devTa = await dv4.evaluate(() => document.querySelector(".mochi-textarea__box").getBoundingClientRect().height);
     check("desarrollo: el campo de varias líneas sale con su alto", Math.abs(devTa - 103) < 1, String(devTa));
     await dv4.close();
+  }
+
+  // ---------------------------------------------------------------- esquinas anidadas
+  // Toda forma de Mochi que llega a la esquina de otra forma de Mochi lleva el radio de la regla
+  // («Esquinas anidadas» en design-system-src/README.md, la cuenta en scripts/nested-radius.mjs):
+  // se mide en cada página del sitio de pruebas y en lo que se abre encima. Así un componente
+  // nuevo que no la cumpla sale aquí sin que haya que acordarse. Las tarjetas de los ejemplos no
+  // son de Mochi y no cuentan. Solo se juzga hasta una separación de 1,25 veces el radio de fuera:
+  // más allá entra el radio propio de la de dentro, que desde fuera no se conoce.
+  {
+    const ng = await open();
+    await ng.addInitScript(src => {
+      const rule = new Function(`return (${src})`)();
+      const mochi = el => [...el.classList].some(c => c.startsWith("mochi-"));
+      const shown = el => {
+        const cs = getComputedStyle(el);
+        if (cs.display === "none" || cs.visibility === "hidden" || +cs.opacity === 0) return false;
+        return !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(cs.backgroundColor) || outlined(cs) || el.tagName === "IMG";
+      };
+      // un contorno que se dibuja: sombra o borde por los cuatro lados (un filo solo arriba separa,
+      // no es una forma)
+      const outlined = cs => cs.boxShadow !== "none" || ["Top", "Right", "Bottom", "Left"].every(k => parseFloat(cs[`border${k}Width`]) > 0);
+      // algo entre las dos recorta (overflow): un relleno pegado al borde toma la forma de fuera
+      const clips = (e, a) => { for (let p = e.parentElement; p; p = p.parentElement) { if (getComputedStyle(p).overflow !== "visible") return true; if (p === a) break; } return false; };
+      const rad = (el, b, c) => Math.min(parseFloat(getComputedStyle(el)[`border${c}Radius`]) || 0, b.height / 2, b.width / 2);
+      // no son formas de la interfaz: el disco de la carátula sin imagen (un dibujo) y las fotos de
+      // personas, con el hueco que las espera (contenido: siguen redondas)
+      const exempt = '.mochi-player__disc, .mochi-avatar, .mochi-skeleton[data-shape="circle"]';
+      window.__nestSweep = () => {
+        const out = [];
+        let pairs = 0;
+        for (const e of document.body.querySelectorAll("*")) {
+          if (!mochi(e) || e.matches(exempt) || !shown(e)) continue;
+          const ib = e.getBoundingClientRect();
+          if (ib.width < 4 || ib.height < 4) continue;
+          let a = e.parentElement;
+          while (a && a !== document.body && !(shown(a) && rad(a, a.getBoundingClientRect(), "TopLeft") >= 1)) a = a.parentElement;
+          if (!a || a === document.body || !mochi(a)) continue;
+          const ob = a.getBoundingClientRect();
+          const corners = { TopLeft: [ib.left - ob.left, ib.top - ob.top], TopRight: [ob.right - ib.right, ib.top - ob.top], BottomLeft: [ib.left - ob.left, ob.bottom - ib.bottom], BottomRight: [ob.right - ib.right, ob.bottom - ib.bottom] };
+          for (const [c, [dx, dy]] of Object.entries(corners)) {
+            const R = rad(a, ob, c);
+            const d = Math.min(dx, dy);
+            if (R < 1 || dx < -0.5 || dy < -0.5 || Math.max(dx, dy) >= 2 * R || d > 1.25 * R) continue;
+            if (d <= 0.5 && !outlined(getComputedStyle(e)) && clips(e, a)) continue;
+            pairs++;
+            const r = rad(e, ib, c);
+            const want = Math.min(rule(R, Math.max(0, d)), ib.height / 2, ib.width / 2);
+            if (Math.abs(r - want) > 1) out.push(`${e.className} en ${a.className} (${c}): R ${R}, a ${d.toFixed(1)} px, radio ${r.toFixed(1)}, debe ser ${want.toFixed(1)}`);
+          }
+        }
+        return { pairs, out };
+      };
+    }, nestedRadius.toString());
+    await ng.reload();
+    const fails = [];
+    let pairs = 0;
+    const sweepNow = async where => {
+      const r = await ng.evaluate(() => window.__nestSweep());
+      pairs += r.pairs;
+      fails.push(...r.out.map(x => `${where}: ${x}`));
+    };
+    const at = async hash => {
+      await ng.goto(URL_ + hash);
+      await sleep(700);
+    };
+    // todas las páginas del menú del sitio (un componente nuevo entra solo) y Studio
+    const pages = await ng.evaluate(() => [...new Set([...document.querySelectorAll('nav a[href^="#/"]')].map(a => a.getAttribute("href")))].filter(h => h !== "#/"));
+    for (const hash of [...pages, "#/demo"]) {
+      await at(hash);
+      await sweepNow(hash.slice(2));
+    }
+    // lo que se abre encima, con la opción activa arriba y abajo del todo
+    await at("#/menu");
+    await ng.getByRole("button", { name: "Project actions" }).first().click();
+    await sleep(800);
+    await sweepNow("menú (primera opción)");
+    await ng.keyboard.press("End");
+    await sleep(600);
+    await sweepNow("menú (última opción)");
+    await ng.keyboard.press("Escape");
+    await at("#/select");
+    await ng.getByRole("combobox", { name: "Size" }).click();
+    await sleep(800);
+    await ng.keyboard.press("End");
+    await sleep(600);
+    await sweepNow("selector abierto");
+    await ng.keyboard.press("Escape");
+    await at("#/palette");
+    await ng.locator("main .mochi-trigger").first().click();
+    await sleep(900);
+    await sweepNow("paleta (primera opción)");
+    await ng.keyboard.press("ArrowUp");
+    await sleep(600);
+    await sweepNow("paleta (última opción)");
+    await ng.keyboard.press("Escape");
+    for (const [hash, name] of [["#/dialog", "Delete project"], ["#/dialog", "Rename"], ["#/dialog", "Open sheet"], ["#/popover", "Filters"], ["#/drawer", "Open menu"], ["#/drawer", "Edit details"]]) {
+      await at(hash);
+      await ng.getByRole("button", { name }).first().click();
+      await sleep(1300);
+      await sweepNow(name);
+      await ng.keyboard.press("Escape");
+      await sleep(900);
+    }
+    await at("#/player");
+    await ng.locator(".mochi-player__toggle").first().click();
+    await sleep(1300);
+    await sweepNow("reproductor abierto");
+    await at("#/toast");
+    await ng.getByRole("button", { name: "Show toast" }).click();
+    await sleep(900);
+    await sweepNow("aviso con acción");
+    check("esquinas anidadas: cada forma de Mochi en la esquina de otra lleva el radio de la regla", fails.length === 0 && pairs > 20, fails.length ? fails.join(" | ") : `solo ${pairs} esquinas medidas`);
+    await ng.close();
   }
 
   check("sin errores en la consola", errors.length === 0, errors.join(" | "));

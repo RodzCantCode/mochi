@@ -1,5 +1,5 @@
 // Genera el sistema de diseño de Claude Design desde la librería, en design-system/project/:
-//   tokens.json            tokens/tokens.json + la fuente Geist + procedencia
+//   tokens.json            tokens/tokens.json (radios anidados calculados) + la fuente Geist + procedencia
 //   fonts/                 Geist variable (licencia OFL)
 //   README.md              design-system-src/README.md (la guía de marca)
 //   components/<C>/…       design-system-src/components (guías y vistas previas)
@@ -14,6 +14,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statS
 import { join, resolve } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { resolveTokens } from "./nested-radius.mjs";
 
 const OUT = "design-system/project";
 const SRC = "design-system-src";
@@ -26,7 +27,8 @@ rmSync(OUT, { recursive: true, force: true });
 mkdirSync(join(OUT, "components"), { recursive: true });
 
 // --- valores -------------------------------------------------------------------------
-const tokens = JSON.parse(readFileSync("tokens/tokens.json", "utf8"));
+// los radios anidados, ya calculados: el sistema los recibe como cualquier otro valor
+const tokens = resolveTokens(JSON.parse(readFileSync("tokens/tokens.json", "utf8")));
 tokens.type.fonts = [{ family: "Geist", file: "fonts/Geist-Variable.woff2", weight: "100 900", style: "normal" }];
 tokens.meta = { source: "code", package: pkg.name, version: pkg.version, synced: new Date().toISOString().slice(0, 10) };
 writeFileSync(join(OUT, "tokens.json"), JSON.stringify(tokens, null, 2) + "\n");

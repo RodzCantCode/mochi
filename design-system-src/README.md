@@ -6,6 +6,7 @@ Mochi es un sistema de interfaz con una idea: **una sola forma que se transforma
 - **Muelles, con un rebote mínimo.** Nada frena con una curva fija ni rebota: todo va con muelles cuyo rebote se queda por debajo del 1 %.
 - **El contenido no se solapa.** Lo que sale se va deprisa y lo que entra llega 60 ms después, con desenfoque. Nunca hay dos textos legibles a la vez en el mismo sitio.
 - **Blanco y negro, un acento.** El matcha es la única nota de color: interruptor encendido, línea de la gráfica, comando activo. Si todo es verde, nada lo es. El rojo no es un acento: solo aparece cuando algo va mal o no tiene vuelta atrás.
+- **Esquinas que encajan.** Una forma redondeada que llega a la esquina de otra comparte su centro: el hueco entre las dos es igual en la curva que en los lados. Su radio no se elige a ojo, se calcula (ver «Esquinas anidadas»). Vale para todo componente nuevo y para lo que cada proyecto monte con Mochi.
 
 ## Contenido
 
@@ -39,9 +40,35 @@ Mochi es un sistema de interfaz con una idea: **una sola forma que se transforma
 
 ## Forma, espacio y sombra
 
-- Por defecto, las formas son píldoras (`radius-full`): botones, interruptor, pestañas, slider, campos de texto y selectores, toast, island. Las tarjetas, los diálogos y el panel lateral usan `radius-xl`; la paleta, los menús, las listas de los selectores, los paneles flotantes y los acordeones, `radius-lg`; la carátula, el resaltado del menú y el bloque del esqueleto, `radius-md`; las filas de la paleta y el tooltip, `radius-sm`, y las teclas, `radius-xs`. La casilla lleva 7 px (6 px en `sm`); el botón de opción y el anillo de progreso son círculos.
+- Por defecto, las formas son píldoras (`radius-full`): botones, interruptor, pestañas, slider, campos de texto y selectores, toast, island. Dentro de una ventana, una hoja, un panel o una tarjeta, los botones y las pestañas dejan de serlo y llevan el radio anidado del contenedor (ver «Esquinas anidadas»). Las tarjetas, los diálogos y el panel lateral usan `radius-xl`; la paleta, los menús, las listas de los selectores, los paneles flotantes y los acordeones, `radius-lg`; el bloque del esqueleto, `radius-md`; el tooltip, `radius-sm`, y el esqueleto por defecto, `radius-xs`. Lo que va dentro de otra forma y llega a su esquina lleva un radio anidado, calculado: el resaltado de la opción activa en menús, selectores y paleta, `radius-row`; la carátula del reproductor abierto, `radius-player-art`, y la de la island, `radius-island-art` (un círculo); los botones, las pestañas y la X dentro de diálogos, hojas, paneles laterales y tarjetas de `radius-xl`, `radius-xl-control`, y dentro de paneles flotantes y tarjetas de `radius-lg`, `radius-lg-control`, como la tecla «esc» en la esquina de la paleta. La casilla lleva 7 px (6 px en `sm`); el botón de opción y el anillo de progreso son círculos.
 - Los rellenos siguen la escala de espaciado: `space-1` es el margen de las bolitas e indicadores dentro de su pista, `space-5` el relleno de tarjetas.
 - `shadow-surface` levanta `solid` y `surface` del lienzo; `shadow-thumb`, bolitas e indicadores; `shadow-pop`, el tooltip; `shadow-overlay`, la paleta, los menús, los paneles y los diálogos sobre `scrim`.
+
+## Esquinas anidadas
+
+Cuando una forma redondeada va dentro de otra y llega a su esquina (la opción activa dentro del menú, la carátula dentro del reproductor, un botón al pie de una tarjeta), las dos curvas se leen como pareja. Si las dos llevan el mismo radio, el hueco entre ellas es más ancho en la curva que en los lados, y eso es lo que se ve raro. Tres reglas lo arreglan, con R el radio de fuera y d la separación entre los dos contornos:
+
+- **Mismo centro.** El radio de dentro es R − d: así el hueco es d en todo el contorno. El menú (22) con la opción a 8 px: 14.
+- **La separación es todo lo que hay entre los dos contornos.** Un borde que ocupa sitio suma: una tarjeta de 12 con borde de 1 y relleno de 4 da 12 − 1 − 4 = 7. Los filos de Mochi son sombras por dentro y no suman: ya están dentro del relleno.
+- **Nunca por debajo de la mitad.** Con mucha separación la resta deja una esquina casi recta y las dos dejan de leerse como pareja: el radio de dentro no baja de R/2. Se queda ahí hasta que la separación llega a 1,25·R; desde ahí vuelve en línea recta al radio propio de la forma de dentro (el que tendría suelta), al que llega cuando la separación es 2·R. Más lejos, cada una con el suyo.
+
+Con los valores de hoy:
+
+| Separación | Dentro de `radius-lg` (22) | Dentro de `radius-xl` (32) |
+| --- | --- | --- |
+| 4 (`space-1`) | 18 | 28 |
+| 8 (`space-2`) | 14 | 24 |
+| 12 (`space-3`) | 11 | 20 |
+| 16, 20 o 24 (`space-4` a `space-6`) | 11 | 16 |
+
+- Solo cuenta lo que llega a la esquina: a menos de 2·R de los dos lados que la forman. Si las dos separaciones son distintas, manda la menor.
+- Dos píldoras una dentro de otra, con el mismo hueco por todos lados, ya son concéntricas solas: el indicador de las pestañas, la bolita del interruptor, el botón de un aviso.
+- Si el radio que sale pasa de la mitad del alto de la forma de dentro, se queda en píldora o en círculo: no se puede redondear más.
+- Los dibujos y las fotos de personas no son formas de la interfaz: el disco de la carátula sin imagen sigue siendo un disco y un avatar (o el hueco que lo espera mientras carga) sigue siendo redondo.
+- Por qué la vuelta es una recta que empieza en 1,25·R: es la que dibuja el vídeo del que sale la regla (con R = 12 se queda en 6 hasta d = 15 y llega a 12 en d = 24), y parte el tramo entre R/2 y 2·R en dos mitades iguales, una quieta y otra de vuelta. Recta y no con la forma de un muelle porque aquí nada se mueve: es una tabla de valores fijos, y una recta da números que se calculan de cabeza. Los muelles deciden cómo cambia algo en el tiempo, no la forma que tiene en reposo.
+- El radio de dentro no se escribe a mano: en los valores del sistema se declara de qué forma sale y a qué distancia va (`nest`), y se calcula al compilar. Las pruebas miden cada esquina anidada de Mochi en el sitio de pruebas.
+- Dentro de una ventana, una hoja, un panel lateral, un panel flotante o una tarjeta, lo de dentro se adapta y el contenedor no cambia: los botones y las pestañas dejan de ser píldoras y llevan el radio anidado del contenedor, estén o no en la esquina (así todos los de una ventana se ven iguales). La X del panel lateral, igual. Decidido el 2026-12-07.
+- En una tarjeta tuya, los botones y las pestañas de Mochi encajan si le pones `--mochi-nested-radius` con su radio anidado: un token (`--mochi-radius-xl-control` en una tarjeta de `radius-xl` con 16 a 40 px de relleno) o la cuenta en CSS, `max(R - d, R / 2)` (vale mientras la separación no pase de 1,25·R). Lo demás que llegue a la esquina (una portada, una imagen) lleva ese mismo radio.
 
 ## Movimiento
 

@@ -148,8 +148,11 @@ a { color: inherit; }
 .slider-wrap { width: 100%; max-width: 320px; }
 .card-wrap { width: 100%; max-width: 440px; }
 
-.project-card { display: flex; align-items: center; gap: 14px; width: 100%; max-width: 360px; padding: 12px 12px 12px 12px; border-radius: 22px; background: var(--mochi-surface); box-shadow: var(--mochi-shadow-surface); }
-.project-card__art { width: 48px; height: 48px; flex: none; border-radius: 14px; background: linear-gradient(135deg, var(--mochi-accent), var(--mochi-accent-strong)); }
+/* esquinas anidadas: lo que llega a la esquina de una tarjeta lleva el radio anidado, calculado
+   con la regla (radio menos relleno, nunca menos de la mitad); los botones de Mochi lo toman de
+   --mochi-nested-radius */
+.project-card { display: flex; align-items: center; gap: 14px; width: 100%; max-width: 360px; padding: 12px 12px 12px 12px; border-radius: 22px; background: var(--mochi-surface); box-shadow: var(--mochi-shadow-surface); --mochi-nested-radius: max(22px - 12px, 22px / 2); }
+.project-card__art { width: 48px; height: 48px; flex: none; border-radius: var(--mochi-nested-radius); background: linear-gradient(135deg, var(--mochi-accent), var(--mochi-accent-strong)); }
 .project-card__text { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .project-card__text b { font: var(--mochi-text-body); font-weight: 600; }
 .project-card__text span { font: var(--mochi-text-label); color: var(--mochi-on-surface-muted); }
@@ -165,7 +168,7 @@ a { color: inherit; }
 .setting-form { display: flex; flex-direction: column; gap: 12px; padding-top: 4px; }
 .setting-form .mochi-field__box { background: var(--mochi-canvas); box-shadow: none; }
 .mochi-accordion[data-variant="plain"] .setting-form .mochi-field__box { background: var(--mochi-surface); box-shadow: var(--mochi-shadow-surface); }
-.tabs-card { width: 100%; max-width: 520px; padding: 18px; border-radius: 28px; background: var(--mochi-surface); box-shadow: var(--mochi-shadow-surface); }
+.tabs-card { width: 100%; max-width: 520px; padding: 18px; border-radius: 28px; background: var(--mochi-surface); box-shadow: var(--mochi-shadow-surface); --mochi-nested-radius: max(28px - 18px, 28px / 2); }
 .tabs-copy { margin: 0; color: var(--mochi-on-surface-muted); }
 .tabs-list { margin: 0; padding: 0; list-style: none; }
 .tabs-list li { padding: 10px 0; border-top: 1px solid var(--mochi-surface-border); color: var(--mochi-on-surface); }
@@ -180,7 +183,7 @@ a { color: inherit; }
 .task__remove { display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 50%; background: transparent; color: var(--mochi-on-surface-muted); cursor: pointer; }
 @media (hover: hover) { .task__remove:hover { background: var(--mochi-surface-border); color: var(--mochi-on-surface); } }
 .task__remove:focus-visible { outline: 2px solid var(--mochi-focus-ring); outline-offset: 1px; }
-.autoheight-card { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; width: 100%; max-width: 460px; padding: 20px; border-radius: 28px; background: var(--mochi-surface); box-shadow: var(--mochi-shadow-surface); }
+.autoheight-card { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; width: 100%; max-width: 460px; padding: 20px; border-radius: 28px; background: var(--mochi-surface); box-shadow: var(--mochi-shadow-surface); --mochi-nested-radius: max(28px - 20px, 28px / 2); }
 .autoheight-card p { margin: 0 0 10px; color: var(--mochi-on-surface-muted); }
 .sheet-rows { display: flex; flex-direction: column; }
 .sheet-row { display: flex; align-items: center; justify-content: space-between; min-height: 52px; font: var(--mochi-text-body-lg); }
@@ -190,7 +193,7 @@ a { color: inherit; }
 .check-list__children { display: flex; flex-direction: column; gap: 12px; padding-left: 34px; }
 .upload { display: flex; align-items: flex-end; gap: 16px; width: 100%; }
 .upload__bar { flex: 1; min-width: 0; padding-bottom: 15px; }
-.profile-card { box-sizing: border-box; width: 100%; max-width: 420px; padding: 20px; border-radius: 28px; background: var(--mochi-surface); box-shadow: var(--mochi-shadow-surface); color: var(--mochi-on-surface); }
+.profile-card { box-sizing: border-box; width: 100%; max-width: 420px; padding: 20px; border-radius: 28px; background: var(--mochi-surface); box-shadow: var(--mochi-shadow-surface); color: var(--mochi-on-surface); --mochi-nested-radius: max(28px - 20px, 28px / 2); }
 .profile { display: flex; flex-direction: column; gap: 14px; }
 .profile__head { display: flex; align-items: center; gap: 14px; }
 .profile__who { flex: 1; min-width: 0; display: flex; flex-direction: column; }

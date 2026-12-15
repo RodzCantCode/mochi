@@ -16,7 +16,7 @@ Para una métrica con su evolución: ingresos, visitas, uso. La gráfica suelta 
 
 ## Reglas
 
-- La tarjeta es `solid` con `radius-xl` y relleno `space-5`; la línea, `accent` de 3 px; la cuadrícula, `solid-subtle`; el eje, `caption` en `on-solid-muted`.
+- La tarjeta es `solid` con `radius-xl` y relleno `space-5`; las pestañas de rango llevan el radio anidado `radius-xl-control`; la línea, `accent` de 3 px; la cuadrícula, `solid-subtle`; el eje, `caption` en `on-solid-muted`.
 - La línea se dibuja con `draw` al aparecer y cada vez que cambian los datos; el punto final aparece al terminar.
 - El tooltip (`thumb`) sigue al puntero y se engancha al punto más cercano; con el foco en la gráfica, las flechas lo mueven y se anuncia el valor.
 - Los valores también están en una tabla oculta para lectores de pantalla.

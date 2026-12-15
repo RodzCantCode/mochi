@@ -15,7 +15,7 @@ Para contenido secundario que no hace falta ver a la vez: preguntas frecuentes, 
 
 ## Reglas
 
-- Tarjeta `surface` con `radius-lg` y `shadow-surface`; cabeceras de 56 px en 16 px y peso 540, separadas por un filo `surface-border` con 20 px de margen a los lados. Contenido en `body` y `on-surface-muted`.
+- Tarjeta `surface` con `radius-lg` y `shadow-surface`; cabeceras de 56 px en 16 px y peso 540, separadas por un filo `surface-border` con 20 px de margen a los lados. Contenido en `body` y `on-surface-muted`. En la tarjeta, los botones y las pestañas del contenido llevan el radio anidado `radius-lg-control`.
 - Al abrir, la altura crece con `morph`, la flecha gira 180° con `snappy` y el contenido entra con `fadeIn` y desenfoque 60 ms después; al cerrar, sale con `fadeOut` y la altura se recoge.
 - Con una sola abierta, abrir otra cierra la anterior a la vez: la tarjeta cambia de tamaño en un solo movimiento.
 - El contenido cerrado no se desmonta (lo escrito se conserva) y queda oculto con `hidden="until-found"`: la búsqueda del navegador lo encuentra y abre la sección. Una sección desactivada queda oculta del todo. Cerrada, no cuenta como región.

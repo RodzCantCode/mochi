@@ -145,6 +145,12 @@
   --mochi-radius-lg: 22px;
   --mochi-radius-xl: 32px;
   --mochi-radius-full: 9999px;
+  --mochi-radius-row: 14px;
+  --mochi-radius-player-art: 16px;
+  --mochi-radius-player-header: 20px;
+  --mochi-radius-island-art: 14px;
+  --mochi-radius-xl-control: 16px;
+  --mochi-radius-lg-control: 11px;
   --mochi-shadow-surface: 0 1px 1.5px rgba(0,0,0,0.06), 0 10px 28px -10px rgba(0,0,0,0.18);
   --mochi-shadow-thumb: 0 1px 2px rgba(0,0,0,0.18), 0 3px 8px rgba(0,0,0,0.10);
   --mochi-shadow-pop: 0 6px 16px rgba(0,0,0,0.25);

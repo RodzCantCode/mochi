@@ -15,7 +15,7 @@ Como atajo a las acciones de una aplicación. No sustituye a la navegación visi
 
 ## Reglas
 
-- Panel `surface` con `radius-lg` y `shadow-overlay` sobre `scrim`. El comando activo va resaltado en `accent` y su atajo se sustituye por ↵.
+- Panel `surface` con `radius-lg` y `shadow-overlay` sobre `scrim`. El comando activo va resaltado en `accent`, con `radius-row` como el del menú, y su atajo se sustituye por ↵. La tecla «esc», arriba a la derecha, lleva un filo `surface-border-strong` y el radio anidado `radius-lg-control` (le sale una píldora).
 - Cada palabra buscada tiene que aparecer en el nombre o en sus `keywords`, sin distinguir mayúsculas ni tildes.
 - Las filas que dejan de coincidir se desvanecen donde estaban; las que quedan suben con `morph` y la altura del panel se ajusta a lo que queda.
 - ↑↓ mueven el resaltado, Enter ejecuta y cierra, Esc cierra; el foco vuelve adonde estaba, y lo hace antes de ejecutar la orden: si la orden abre una ventana, al cerrarla el foco vuelve a ese mismo sitio. Pulsar el panel fuera del buscador no le quita el foco.

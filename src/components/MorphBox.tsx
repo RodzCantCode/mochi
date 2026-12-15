@@ -184,7 +184,9 @@ export const MorphBox = forwardRef<HTMLElement, MorphBoxProps>(function MorphBox
         }
       } else el.style.width = `${w}px`;
       el.style.height = `${h}px`;
-      el.style.borderRadius = `${r}px`;
+      // dentro de una ventana, un panel o una tarjeta, el radio anidado que fija el contenedor
+      // (--mochi-nested-radius) es el tope: la píldora pasa a sus esquinas
+      el.style.borderRadius = `min(${r}px, var(--mochi-nested-radius, ${r}px))`;
       el.style.transform = v.s === 1 ? "" : `scale(${v.s.toFixed(4)})`;
       if (holdSpace) {
         // encoge dentro de su hueco: el margen repone lo que le falta hasta el ancho reservado
@@ -202,7 +204,7 @@ export const MorphBox = forwardRef<HTMLElement, MorphBoxProps>(function MorphBox
           rv.style.height = `${h * p}px`;
           rv.style.left = `${(w - w * p) / 2}px`;
           rv.style.top = `${(h - h * p) / 2}px`;
-          rv.style.borderRadius = `${r * p}px`;
+          rv.style.borderRadius = `min(${r * p}px, calc(var(--mochi-nested-radius, ${r}px) * ${p}))`;
         } else rv.style.display = "none";
       }
       if (revealing && v.p >= 1) {
