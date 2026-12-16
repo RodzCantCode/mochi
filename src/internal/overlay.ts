@@ -51,11 +51,12 @@ export function useScrollLock(active: boolean) {
       // sin barra de desplazamiento la página se ensancharía: se compensa justo lo que se
       // ensancha. Medido, no deducido de `innerWidth` (en el móvil puede ir agrandado sin haber
       // barra) ni del CSS (con `scrollbar-gutter: stable`, según el navegador, el hueco se queda o
-      // no al bloquear)
-      const before = root.clientWidth;
+      // no al bloquear). Y en la caja de la página, no en `clientWidth`: Chromium lo da sin
+      // descontar ese hueco, y la página acababa encogiendo lo que no había crecido
+      const before = root.getBoundingClientRect().width;
       saved = { overflow: root.style.overflow, paddingRight: root.style.paddingRight, release: watchKeyboardScroll() };
       root.style.overflow = "hidden";
-      const bar = root.clientWidth - before;
+      const bar = root.getBoundingClientRect().width - before;
       if (bar > 0) root.style.paddingRight = `${bar}px`;
     }
     return () => {
