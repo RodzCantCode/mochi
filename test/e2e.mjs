@@ -2969,6 +2969,11 @@ try {
     check("aviso de error: se anuncia con prioridad, con su descripción", (await politeness(tp)) === "assertive" && /repartir los diseños.*conexión/.test((await tp.getByRole("alert").textContent()) ?? ""));
     check("aviso de error: la zona de los avisos normales calla, para no anunciarlo dos veces", (await tp.locator('.mochi-toaster [aria-live="polite"]').count()) === 0);
     check("aviso de error: lleva su icono, distinto del de «hecho»", !!errIcon && errIcon !== okIcon);
+    // quien envuelve `toast` suele pasar `icon` sin valor: cuenta como no haberlo puesto
+    await clear(tp);
+    await tp.evaluate(() => window.__toast({ title: "Not saved", tone: "danger", icon: undefined, duration: Infinity }));
+    await sleep(900);
+    check("aviso de error con el icono sin definir: lleva el suyo", (await icon(tp)) === errIcon);
     check("aviso de error: en el rojo del sistema, como Button danger", await tp.evaluate(() => {
       const el = document.querySelector(".mochi-toast");
       const probe = document.body.appendChild(document.createElement("i"));

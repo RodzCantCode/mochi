@@ -69,8 +69,9 @@ export function toast(options: ToastOptions | string): number {
   const o = typeof options === "string" ? { title: options } : options;
   const danger = o.tone === "danger";
   const item: ToastItem = {
-    icon: danger ? <AlertIcon size={22} /> : "success",
     ...o,
+    // después de lo recibido: `icon: undefined` es no haberlo puesto, no pedir que no haya
+    icon: o.icon === undefined ? (danger ? <AlertIcon size={22} /> : "success") : o.icon,
     duration: o.duration ?? (danger ? 6000 : 3000),
     key: ++seq,
   };
