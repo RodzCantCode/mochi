@@ -1,6 +1,9 @@
 # Siguientes componentes de Mochi
 
-> **Actualizado:** 2026-12-15. La 0.5.0, aprobada por el usuario y subida a GitHub (etiqueta
+> **Actualizado:** 2026-12-16. La 0.6.0, pedida por `phsport-app` para dejar `sonner`: avisos con
+> textos largos y errores (`toast()` y `Toaster`). Hecha y probada; **sin publicar**: la etiqueta
+> la decide el usuario.
+> Antes (2026-12-15), la 0.5.0, aprobada por el usuario y subida a GitHub (etiqueta
 > `v0.5.0`): la navegación inferior (`BottomNav`), botones en la cabecera de `Dialog`, el arreglo
 > del ancho de pantalla en el móvil (la hoja, y lo demás que se abre encima, podía salir más
 > ancha que la pantalla), las [esquinas anidadas](esquinas-anidadas.md) y la distancia de
@@ -392,6 +395,12 @@ interacción en verde y su ficha publicada en el sistema de diseño.
   - `Tooltip`: `offset`, la distancia en px entre el globo y lo que explica (8 si no se dice).
     La barra lateral de la app plegada necesita 20, para que el globo salga fuera de su placa.
   La sidebar sigue esperando el visto bueno del usuario a su diseño.
+- **0.6.0, pedida por `phsport-app` (2026-12-16; sin publicar):** la app cambia `sonner` por los
+  avisos de Mochi, y hacían falta errores y frases enteras. `toast()` gana `description`,
+  `tone: "danger"` e `id`, y los textos largos se parten en líneas; `Toaster`, `label` y un
+  `offset` que también acepta CSS. Un aviso de una línea se ve igual que en la 0.5.0. Lo que hace
+  cada cosa está en la [ficha de Toast](../../../design-system-src/components/Toast/README.md); el
+  porqué, en «Decisiones tomadas». Casos ocultos: `#/_cases/toast` y `#/_cases/toast-custom`.
 - **Plan acordado:** pulir Mochi aquí antes de integrarlo en `phsport-app` (en una sesión aparte
   en esa carpeta; el mensaje para arrancarla se le dio al usuario en el chat).
 - El usuario probó en su iPhone (Safari) la paleta y la hoja de «Rename» tras los arreglos:
@@ -550,6 +559,21 @@ interacción en verde y su ficha publicada en el sistema de diseño.
   conserva el hueco al bloquear (medido con una barra clásica de 15 px: la página se ensanchaba
   15 px si no se compensaba); si otro navegador lo conserva, la diferencia es 0 y no se duplica.
 
+- **Avisos con textos largos y errores (2026-12-16):**
+  - El ancho sale del texto (`max-content` con tope de 440 px, el de `Dialog`) y no de la forma,
+    que va cambiando de tamaño: si dependiera de ella, el texto cambiaría de líneas a mitad de la
+    transformación.
+  - Un error no se pierde, sin montar una cola: tiene 4 s asegurados y lo que llega mientras
+    espera. Los errores, todos y en orden; un aviso normal, solo si no llega nada detrás (a la
+    vista también cede el sitio al siguiente). Los 4 s cuentan desde que salió, no desde que se
+    actualizó: un error que se repite con el mismo `id` no deja esperando a los demás para siempre.
+    La lógica está en `src/components/toastQueue.ts`, sin React, con sus pruebas.
+  - `toast()` sigue devolviendo un número también con `id`, para no romper a quien ya lo guarda.
+  - Con un error, la zona `aria-live` de siempre calla y habla la suya (`role="alert"`): las dos a
+    la vez lo dirían dos veces.
+  - Pulsar el aviso con una ventana, una hoja, un panel o un menú abiertos no les quita el foco (se
+    evita en `mousedown`). Solo en ese caso: en la página, el texto del aviso se puede seleccionar.
+  - Si la acción llama a `toast()` con el mismo `id` («Subiendo…»), el aviso se queda con lo nuevo.
 - **`BottomNav` (2026-12-01):** es un `<nav>` con una lista de enlaces normales (cada uno, un Tab),
   no un `tablist`: navega entre páginas. Fija por defecto sin ninguna transformación propia (la
   centra un contenedor flex a todo el ancho), porque en iOS un `position: fixed` dentro de algo
@@ -589,6 +613,23 @@ interacción en verde y su ficha publicada en el sistema de diseño.
   comprobador lo inserta ahora con una función.
 
 ## Verificación realizada
+
+El 2026-12-16, la 0.6.0 (avisos):
+- `npm run typecheck`, sin errores; `npm test` 120/120; `npm run design-system` 58/58;
+  `npm run test:e2e` 470/470 en Chromium, 470/470 en Chromium con React 18.3.1 y 456/456 en WebKit.
+- `npm test` con React 18.3.1: 117/120. Las tres que fallan prueban cosas que solo hay en React 19
+  (la limpieza de una ref y los elementos sin resolver de un componente de servidor) y fallan igual
+  en la 0.5.0.
+- Las pruebas nuevas (bloque «avisos (0.6.0)» de `test/e2e.mjs` y `test/unit/toast.test.mjs`) se
+  pasaron antes contra la 0.5.0, en rojo, y después quitando a mano cada protección (el foco sobre
+  una ventana, la zona que calla, la acción que actualiza su aviso, los 4 s de un error repetido):
+  cada una la nota alguna prueba.
+- Cuatro avisos de una línea (con y sin icono, con y sin acción), en claro y en oscuro: la captura
+  es idéntica a la de la 0.5.0.
+- Sin comprobar: un lector de pantalla de verdad (sí lo que dice el árbol de accesibilidad de
+  Chromium), un iPhone y el aviso de abajo con el teclado de iOS abierto (`Toaster` no sigue a la
+  ventana visual, como sí hace `Dialog`: por el código, quedaría detrás). Sin revisión
+  independiente.
 
 El 2026-12-15, la 0.5.0 entera, antes de subirla (todo lo de diciembre junto, con las esquinas
 anidadas y `offset` en `Tooltip`):
@@ -891,7 +932,8 @@ Esperan decisión del usuario:
    falte en Mochi se apunta y se hace aquí.
 4. Integrar Mochi en `phsport-app` desde una sesión en esa carpeta (en marcha). Lo que pidió para
    su pantalla de revisión de diseños está en la 0.4.0 y la navegación inferior, la cabecera de
-   `Dialog`, el ancho de pantalla y la distancia de `Tooltip`, en la 0.5.0. Al instalarla, la app
+   `Dialog`, el ancho de pantalla y la distancia de `Tooltip`, en la 0.5.0; los avisos, en la
+   0.6.0 (falta publicarla con su etiqueta). Al instalar la 0.5.0, la app
    quita sus dos rodeos del ancho. Ojo: los botones y las pestañas que vivan dentro de `Dialog`,
    `Drawer`, `Popover` o `ChartCard` dejan de ser píldoras solos; las tarjetas propias de la app
    tienen que fijar `--mochi-nested-radius`.

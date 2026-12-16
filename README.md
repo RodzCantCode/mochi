@@ -25,7 +25,7 @@ Funciona en **Next.js** y **Astro** (como isla de React). Solo depende de React 
 | `Popover` | Panel flotante con contenido libre: el botón se transforma en el panel y vuelve a él. Tab puede salir de él; en pantallas estrechas es una hoja desde abajo. |
 | `Drawer` | Panel lateral de toda la altura que entra desde un borde; se cierra arrastrándolo hacia su borde, con Esc, con la X o tocando fuera. |
 | `Tooltip` | Etiqueta que sale del elemento al pasar el ratón o al enfocarlo; al pasar a otro elemento, viaja hasta él. No aparece en táctil. |
-| `Toaster`, `toast()` | Aviso en píldora; si llega otro, la píldora se transforma en el nuevo. |
+| `Toaster`, `toast()` | Aviso en píldora; si llega otro, la píldora se transforma en el nuevo. Un texto largo se parte en líneas, con una segunda línea de detalle (`description`) y una acción si hacen falta. Errores en rojo, anunciados con prioridad y sin que otro aviso los tape antes de poder leerlos (`tone: "danger"`); con el mismo `id`, se actualiza en vez de repetirse. |
 | `Accordion`, `Collapsible` | Secciones que se abren con muelle; abrir una puede cerrar la otra en el mismo movimiento. La búsqueda del navegador abre la sección donde encuentra el texto. |
 | `Tabs` | Pestañas con su contenido: el panel entra en el sentido del indicador y la altura se adapta. |
 | `ReorderList` | Lista que se reordena arrastrando por el asa: la fila sigue al dedo, las demás se apartan y al soltar se asienta. También con teclado, y cualquier cambio de orden se anima. |
@@ -43,7 +43,7 @@ Todos se manejan con teclado y lector de pantalla, y respetan «reducir movimien
 Se instala desde GitHub, fijando una versión (una etiqueta del repositorio). Así el proyecto no cambia aunque Mochi siga avanzando, y se pasa a otra versión cuando se decide:
 
 ```bash
-npm install github:RodzCantCode/mochi#v0.5.0
+npm install github:RodzCantCode/mochi#v0.6.0
 ```
 
 Al instalarse, npm lo compila solo. Probado en un proyecto vacío con React 18.3 (el 2026-10-01 la 0.2.0, la 0.3.0 y la 0.3.1; el 2026-11-30 la 0.3.2; el 2026-12-01 la 0.4.0; el 2026-12-15 la 0.5.0): se instalan y los componentes se renderizan en el servidor. En un despliegue real también funciona: la web de Horizon Sport (https://www.horizonsport.co) usa `github:RodzCantCode/mochi#v0.3.0` y Vercel la instala y compila desde GitHub en cada despliegue desde el 2026-10-01.
