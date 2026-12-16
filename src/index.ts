@@ -21,7 +21,7 @@ export { nearestIndex } from "./components/chartMath.js";
 export { ChartCard, type ChartCardProps } from "./components/ChartCard.js";
 export { CommandPalette, CommandPaletteTrigger, Kbd, useCommandK, type Command, type CommandPaletteProps } from "./components/CommandPalette.js";
 export { matchCommand, type Searchable } from "./components/commandFilter.js";
-export { Toaster, toast, type ToastOptions } from "./components/Toast.js";
+export { Toaster, toast, type ToastOptions, type ToasterProps } from "./components/Toast.js";
 export { Dialog, type DialogProps } from "./components/Dialog.js";
 export { Menu, ContextMenu, type MenuProps, type ContextMenuProps, type MenuEntry, type MenuItem, type MenuSeparator, type MenuPlacement } from "./components/Menu.js";
 export { Select, type SelectProps, type SelectOption } from "./components/Select.js";

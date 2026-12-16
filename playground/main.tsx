@@ -265,7 +265,7 @@ function App() {
       </Drawer>
       {demo ? null : <CommandPalette open={open} onOpenChange={setOpen} commands={commands} />}
       {/* con el reproductor abajo, los avisos salen por encima de él */}
-      <Toaster offset={demo && studio.playing ? 96 : 24} />
+      {current === "_cases/toast-custom" ? null : <Toaster offset={demo && studio.playing ? 96 : 24} />}
     </div>
   );
 }

@@ -1870,30 +1870,61 @@ button.mochi-morph[aria-disabled="true"] { cursor: default; }
 }
 .mochi-toast-wrap { pointer-events: auto; transform-origin: 50% 100%; }
 .mochi-toaster[data-position="top"] .mochi-toast-wrap { transform-origin: 50% 0; }
+/* el ancho sale del texto, hasta un tope: a partir de ahí se parte en líneas. No depende de la forma
+   (que va cambiando de tamaño): así ni el que entra ni el que sale cambian de líneas a mitad */
 .mochi-toast__body {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  width: max-content;
+  max-width: min(440px, calc(100vw - 2 * var(--mochi-space-4)));
+  padding: 0 22px 0 18px;
   font: var(--mochi-text-body-lg);
+  text-align: start;
+  white-space: normal;
 }
-.mochi-toast__icon { display: grid; place-items: center; }
+.mochi-toast__body[data-action] { padding-right: var(--mochi-space-2); }
+.mochi-toast__body[data-action] .mochi-toast__text { margin-right: 28px; }
+/* con varias líneas, el icono va con la primera */
+.mochi-toast__icon { flex: none; display: grid; place-items: center; height: 52px; margin-right: 10px; }
+/* cede ancho a la acción, pero no hasta quedarse en una columna de palabras sueltas: con menos de
+   120 px (un móvil de 320, o una acción muy larga), la acción baja a su propia fila */
+.mochi-toast__text {
+  flex: 1 1 120px;
+  max-width: max-content;
+  padding: 15px 0;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.mochi-toast__title,
+.mochi-toast__desc { display: block; }
+.mochi-toast__desc { margin-top: 2px; font: var(--mochi-text-body); color: var(--mochi-on-solid-muted); }
 .mochi-toast__action {
+  flex: none;
+  align-self: center;
   height: 36px;
-  margin: 0 0 0 18px;
+  margin: var(--mochi-space-2) 0 var(--mochi-space-2) auto;
   padding: 0 14px;
   border: 0;
   border-radius: 9999px;
   background: var(--mochi-solid-subtle);
-  color: var(--mochi-on-solid);
+  color: inherit;
   font: 520 15px/20px var(--mochi-font-sans);
   letter-spacing: inherit;
+  white-space: nowrap;
   cursor: pointer;
 }
+/* a 8 px de las esquinas de una forma de radius-lg, el radio anidado que le toca */
+.mochi-toast__body[data-tall] .mochi-toast__action { border-radius: var(--mochi-radius-row); }
 @media (hover: hover) { .mochi-toast__action:hover { background: color-mix(in srgb, var(--mochi-on-solid) 16%, transparent); } }
 .mochi-toast__action:focus-visible {
   outline: 2px solid var(--mochi-focus-ring);
   outline-offset: 2px;
 }
+/* sobre el rojo, ni un texto apagado se lee ni el anillo verde se ve: los dos van en su tinta */
+.mochi-toast__body[data-tone="danger"] .mochi-toast__desc { color: inherit; }
+.mochi-toast__body[data-tone="danger"] .mochi-toast__action:focus-visible { outline-color: var(--mochi-on-danger); }
 
 /* ---------------------------------------------------------------- menos movimiento */
 

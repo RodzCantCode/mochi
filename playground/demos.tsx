@@ -257,6 +257,41 @@ export function ToastDemo() {
   );
 }
 
+/** Frases enteras: se parten en líneas y la forma crece, con o sin acción y con una segunda línea. */
+export function ToastTextDemo() {
+  const undo = { label: "Undo", onClick: () => toast({ title: "Change undone", icon: "none" }) };
+  return (
+    <div className="stage">
+      <Button variant="surface" onClick={() => toast({ title: "The project moved to the archive. You can bring it back any time in the next 30 days.", duration: 6000, action: undo })}>
+        Long text
+      </Button>
+      <Button variant="surface" onClick={() => toast({ title: "Project archived", description: "You have 30 days to bring it back.", action: undo })}>
+        With a description
+      </Button>
+      <Button variant="surface" onClick={() => toast("Saved")}>
+        Short again
+      </Button>
+    </div>
+  );
+}
+
+/** Errores: en rojo, con su icono; repetir uno con el mismo `id` lo actualiza en vez de sumar otro. */
+export function ToastErrorDemo() {
+  return (
+    <div className="stage">
+      <Button variant="surface" onClick={() => toast({ title: "The designs couldn’t be shared out", tone: "danger" })}>
+        Show error
+      </Button>
+      <Button variant="surface" onClick={() => toast({ id: "sync", title: "Couldn’t refresh", description: "Check your connection.", tone: "danger", action: { label: "Retry", onClick: () => toast({ id: "sync", title: "Up to date" }) } })}>
+        Error that repeats
+      </Button>
+      <Button variant="surface" onClick={() => toast("Changes saved")}>
+        Then a normal one
+      </Button>
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------------------------------
 // Campo de texto
 

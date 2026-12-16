@@ -1,4 +1,4 @@
-<!-- @dsCard group="Superpuestos" height=190 subtitle="uno cada vez; el siguiente transforma al anterior" -->
+<!-- @dsCard group="Superpuestos" height=300 subtitle="uno cada vez; el siguiente transforma al anterior" -->
 <!doctype html>
 <html>
 <head>
@@ -16,9 +16,11 @@
   function Demo() {
     useEffect(function () { M.toast({ title: "Changes saved", duration: Infinity, action: { label: "Undo", onClick: function () { M.toast({ title: "Change undone", icon: "none", duration: Infinity }); } } }); }, []);
     return h(React.Fragment, null,
-      h("div", { style: { display: "flex", gap: 12, marginBottom: 72 } },
+      h("div", { style: { display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 12, marginBottom: 120 } },
         h(M.Button, { variant: "surface", onClick: function () { M.toast({ title: "Link copied", duration: Infinity }); } }, "Copy link"),
-        h(M.Button, { variant: "surface", onClick: function () { M.toast({ title: "Changes saved", duration: Infinity, action: { label: "Undo", onClick: function () {} } }); } }, "Save")),
+        h(M.Button, { variant: "surface", onClick: function () { M.toast({ title: "Changes saved", duration: Infinity, action: { label: "Undo", onClick: function () {} } }); } }, "Save"),
+        h(M.Button, { variant: "surface", onClick: function () { M.toast({ title: "The project moved to the archive. You can bring it back any time in the next 30 days.", duration: Infinity, action: { label: "Undo", onClick: function () {} } }); } }, "Archive"),
+        h(M.Button, { variant: "surface", onClick: function () { M.toast({ id: "upload", title: "Couldn’t upload the file", description: "Check your connection and try again.", tone: "danger", duration: Infinity, action: { label: "Retry", onClick: function () { M.toast({ id: "upload", title: "File uploaded", duration: Infinity }); } } }); } }, "Upload")),
       h(M.Toaster, null));
   }
   ReactDOM.createRoot(document.getElementById("root")).render(h(Demo));

@@ -51,6 +51,8 @@ import {
   SliderDemo,
   SwitchDemo,
   ToastDemo,
+  ToastErrorDemo,
+  ToastTextDemo,
 } from "./demos.js";
 
 export interface Section {
@@ -303,10 +305,14 @@ export const PAGES: Page[] = [
     id: "toast",
     name: "Toast",
     group: "Superposiciones",
-    summary: "Aviso en píldora; si llega otro, la píldora se transforma en el nuevo.",
+    summary: "Aviso en píldora; si llega otro, la píldora se transforma en el nuevo. Con un texto largo se parte en líneas, y los errores van en rojo.",
     imports: "Toaster, toast",
     overview: () => <ToastDemo />,
-    sections: [{ title: "Avisos", hint: "Pulsa los dos seguidos: el primero se transforma en el segundo.", render: () => <ToastDemo /> }],
+    sections: [
+      { title: "Avisos", hint: "Pulsa los dos seguidos: el primero se transforma en el segundo.", render: () => <ToastDemo /> },
+      { title: "Textos largos", hint: "Estrecha la ventana: el texto se parte en líneas. Pulsa uno largo y luego el corto.", render: () => <ToastTextDemo /> },
+      { title: "Errores", hint: "Duran más. Pulsa varias veces el segundo: no se repite, se actualiza. Un aviso normal justo después de un error espera a que se haya podido leer.", render: () => <ToastErrorDemo /> },
+    ],
   },
   {
     id: "player",

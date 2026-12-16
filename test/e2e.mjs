@@ -2831,6 +2831,336 @@ try {
     await dv5.close();
   }
 
+  // ---------------------------------------------------------------- avisos (0.6.0)
+  // Textos de varias líneas, descripción, errores, id propio, y por encima de lo que se abre. En
+  // el caso «toast», `window.__toast` es `toast`.
+  {
+    const LONG = "Falta el tipo, el jugador o la fecha. En un matchday, también los equipos.";
+    const MID = "No se han podido repartir los diseños";
+    const go6 = async (p, hash = "#/_cases/toast", base = URL_) => {
+      await p.goto(base + hash);
+      await p.reload();
+      await p.waitForFunction(() => !!window.__toast);
+      await sleep(300);
+    };
+    const fire = (p, o) => p.evaluate(o => window.__toast(typeof o === "string" ? o : { ...o, action: o.action && { label: o.action, onClick: () => (window.__log ??= []).push(o.action) } }), o);
+    const clear = async p => {
+      await p.evaluate(() => { for (let i = 0; i < 5; i++) window.__toast.dismiss(); });
+      await sleep(500);
+    };
+    // medidas del aviso en reposo, en la página; la capa que sale no cuenta
+    const read = p => p.evaluate(() => {
+      const live = sel => [...document.querySelectorAll(`.mochi-toast ${sel}`)].find(e => !e.closest("[data-leaving]"));
+      const r = e => { const b = e?.getBoundingClientRect(); return b && { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; };
+      const el = document.querySelector(".mochi-toast");
+      if (!el) return null;
+      // lo que ocupa el texto de verdad, línea a línea: si algo se sale de la forma, se ve aquí
+      const lines = [];
+      const walk = document.createTreeWalker(live(".mochi-toast__text") ?? live(".mochi-toast__title"), NodeFilter.SHOW_TEXT);
+      while (walk.nextNode()) {
+        const range = document.createRange();
+        range.selectNodeContents(walk.currentNode);
+        lines.push(...[...range.getClientRects()].filter(x => x.width > 0));
+      }
+      const action = live(".mochi-toast__action");
+      return {
+        shape: r(el),
+        radius: parseFloat(getComputedStyle(el).borderTopLeftRadius),
+        icon: r(live(".mochi-toast__icon svg")),
+        ink: { l: Math.min(...lines.map(x => x.left)), t: Math.min(...lines.map(x => x.top)), r: Math.max(...lines.map(x => x.right)), b: Math.max(...lines.map(x => x.bottom)) },
+        rows: new Set(lines.map(x => Math.round(x.top))).size,
+        action: r(action),
+        actionRadius: action && Math.min(parseFloat(getComputedStyle(action).borderTopLeftRadius), action.offsetHeight / 2),
+        vw: document.documentElement.clientWidth,
+        text: live(".mochi-toast__title").textContent,
+        leaving: document.querySelectorAll(".mochi-toast [data-leaving]").length,
+      };
+    });
+    const around = (v, want, by = 1) => Math.abs(v - want) <= by;
+    const inside = (a, b, by = 0.5) => a.l >= b.l - by && a.r <= b.r + by && a.t >= b.t - by && a.b <= b.b + by;
+    // (sin nada antes: si hubiera un error a la vista, este esperaría su turno)
+    const show = async (p, o, wait = 900) => {
+      await clear(p);
+      await fire(p, typeof o === "string" ? { title: o, duration: Infinity } : { duration: Infinity, ...o });
+      await sleep(wait);
+      return read(p);
+    };
+
+    const tp = await open();
+    await go6(tp);
+    // una línea: la píldora de siempre, al píxel
+    const one = await show(tp, "Changes saved");
+    check("aviso de una línea: la píldora de siempre (52 px de alto, icono a 18 y texto hasta 22 del borde)",
+      around(one.shape.h, 52, 0.1) && around(one.radius, 26, 0.1) && around(one.icon.l - one.shape.l, 18) && around(one.ink.l - one.shape.l, 50) && around(one.shape.r - one.ink.r, 22), JSON.stringify(one));
+    const oneAct = await show(tp, { title: "Changes saved", action: "Undo" });
+    check("aviso de una línea con acción: igual que siempre (píldora de 36 a 8 px del borde)",
+      around(oneAct.shape.h, 52, 0.1) && around(oneAct.radius, 26, 0.1) && around(oneAct.action.h, 36, 0.1) && around(oneAct.shape.r - oneAct.action.r, 8) && around(oneAct.action.l - oneAct.ink.r, 28) && around(oneAct.actionRadius, 18), JSON.stringify(oneAct));
+    const broken = await tp.evaluate(async () => {
+      const bad = [];
+      for (const action of [false, true])
+        for (let n = 1; n < 34; n++) {
+          const title = "Wi-Fi ajustado, iIlM".repeat(2).slice(0, n);
+          window.__toast({ title, duration: Infinity, icon: n % 2 ? "none" : "success", ...(action && { action: { label: "Undo", onClick() {} } }) });
+          await new Promise(r => setTimeout(r, 30));
+          const b = [...document.querySelectorAll(".mochi-toast__body")].find(e => !e.closest("[data-leaving]"));
+          if (b.offsetHeight > 52) bad.push(`${n}${action ? "a" : ""}:${b.offsetHeight}`);
+        }
+      return bad.join(" ");
+    });
+    check("aviso: con títulos cortos de cualquier ancho sale en una sola línea", broken === "", broken);
+    await clear(tp);
+
+    for (const vw of [320, 390, 1280]) {
+      await tp.setViewportSize({ width: vw, height: 844 });
+      const cases = { corto: { title: "Guardado" }, medio: { title: MID, tone: "danger" }, largo: { title: LONG, tone: "danger" }, "largo con acción": { title: LONG, action: "Deshacer" }, "con descripción": { title: MID, description: "Revisa la conexión y vuelve a intentarlo.", tone: "danger", action: "Reintentar" }, "una palabra muy larga": { title: "https://phsport.example.com/disenos/2026/12/16/matchday-jornada-14-local" }, "acción larga": { title: LONG, action: "Volver a intentarlo" } };
+      for (const [name, o] of Object.entries(cases)) {
+        const m = await show(tp, o, 1000);
+        const oneRow = m.shape.h < 53;
+        check(`aviso a ${vw}: ${name}, entero, con margen y sin pasar de 440 px`,
+          m.shape.l >= 15.5 && m.shape.r <= m.vw - 15.5 && m.shape.w <= 440.5 && inside(m.ink, m.shape) && (!m.action || (inside(m.action, m.shape) && (m.action.l >= m.ink.r || m.action.t >= m.ink.b) && around(m.shape.r - m.action.r, 8))), JSON.stringify(m));
+        check(`aviso a ${vw}: ${name}, ${oneRow ? "píldora" : "esquinas de panel (22) y no una píldora estirada"}`, around(m.radius, oneRow ? 26 : 22, 0.1) && (!m.action || around(m.actionRadius, oneRow ? 18 : 14, 0.1)), `alto ${m.shape.h}, radio ${m.radius}, acción ${m.actionRadius}`);
+        await tp.screenshot({ path: `${OUT}/toast-${vw}-${name.replaceAll(" ", "-")}.png` });
+        if (name === "largo con acción") {
+          const beside = m.action.l > m.ink.r, below = m.action.t >= m.ink.b;
+          check(`aviso a ${vw}: con texto largo, «Deshacer» ${vw === 320 ? "baja a su fila, a la derecha (al lado dejaría una columna de palabras sueltas)" : "sigue al lado, a la derecha"}`, m.rows > 1 && (vw === 320 ? below && m.rows <= 3 : beside), JSON.stringify(m));
+        }
+      }
+    }
+    await tp.setViewportSize({ width: 390, height: 844 });
+
+    // la transformación: de una línea a varias y al revés, sin que el texto que sale se vuelva a partir
+    const morph = async (from, to) => {
+      await show(tp, from);
+      const frames = sampleFrames(tp, () => {
+        const el = document.querySelector(".mochi-toast");
+        const b = el.getBoundingClientRect();
+        const out = el.querySelector("[data-leaving] .mochi-toast__body");
+        return { w: b.width, h: b.height, bottom: b.bottom, l: b.left, r: b.right, rad: parseFloat(getComputedStyle(el).borderTopLeftRadius), out: out && `${out.offsetWidth}x${out.offsetHeight}` };
+      }, 900);
+      await fire(tp, { title: to, duration: Infinity });
+      return (await frames).filter(Boolean);
+    };
+    for (const [name, a, b] of [["de corto a largo", "Guardado", LONG], ["de largo a corto", LONG, "Guardado"]]) {
+      const was = await show(tp, a);
+      const fr = await morph(a, b);
+      const outs = new Set(fr.map(f => f.out).filter(Boolean));
+      const hs = new Set(fr.map(f => Math.round(f.h)));
+      const want = `${Math.round(was.shape.w)}x${Math.round(was.shape.h)}`;
+      check(`aviso ${name}: la forma pasa por tamaños intermedios y no se mueve de su borde`, hs.size > 4 && fr.every(f => around(f.bottom, 820, 0.6) && f.l >= 8 && f.r <= 382 && f.rad > 20), JSON.stringify([...hs]));
+      check(`aviso ${name}: el texto que sale conserva sus líneas`, outs.size === 1 && outs.has(want), `${[...outs].join(" ")}, era ${want}`);
+    }
+    await clear(tp);
+
+    // descripción
+    const desc = await show(tp, { title: "Copia guardada", description: "Tienes 30 días para recuperarla." });
+    check("aviso con descripción: debajo del título, en dos líneas", desc.rows === 2 && desc.shape.h > 60 && around(desc.ink.b, desc.shape.b - 15, 4), JSON.stringify(desc));
+
+    // error: forma roja, icono de alerta y prioridad para el lector de pantalla
+    const icon = p => p.evaluate(() => [...document.querySelectorAll(".mochi-toast__icon svg")].find(e => !e.closest("[data-leaving]"))?.innerHTML ?? null);
+    const politeness = p => p.evaluate(() => {
+      const el = [...document.querySelectorAll(".mochi-toast__body")].find(e => !e.closest("[data-leaving]"));
+      for (let n = el; n; n = n.parentElement) if (n.getAttribute("role") === "alert") return "assertive"; else if (n.hasAttribute("aria-live")) return n.getAttribute("aria-live");
+      return null;
+    });
+    const okIcon = await icon(tp);
+    check("aviso normal: se anuncia sin prioridad y sin role=alert", (await politeness(tp)) === "polite" && (await tp.getByRole("alert").count()) === 0);
+    await show(tp, { title: MID, description: "Revisa la conexión.", tone: "danger" });
+    const errIcon = await icon(tp);
+    check("aviso de error: se anuncia con prioridad, con su descripción", (await politeness(tp)) === "assertive" && /repartir los diseños.*conexión/.test((await tp.getByRole("alert").textContent()) ?? ""));
+    check("aviso de error: la zona de los avisos normales calla, para no anunciarlo dos veces", (await tp.locator('.mochi-toaster [aria-live="polite"]').count()) === 0);
+    check("aviso de error: lleva su icono, distinto del de «hecho»", !!errIcon && errIcon !== okIcon);
+    check("aviso de error: en el rojo del sistema, como Button danger", await tp.evaluate(() => {
+      const el = document.querySelector(".mochi-toast");
+      const probe = document.body.appendChild(document.createElement("i"));
+      probe.style.color = "var(--mochi-danger)";
+      const same = getComputedStyle(probe).color === getComputedStyle(el).backgroundColor;
+      probe.remove();
+      return same;
+    }));
+    // el foco de su acción se distingue del rojo (3:1 como mínimo), en claro y en oscuro
+    await show(tp, { title: MID, tone: "danger", action: "Reintentar" });
+    for (const theme of ["light", "dark"]) {
+      await tp.evaluate(t => (document.documentElement.dataset.theme = t), theme);
+      await tp.locator("#open-center").focus();
+      await tp.keyboard.press(TAB);
+      await tp.locator(".mochi-toast__action").focus();
+      await sleep(200);
+      const ring = await tp.evaluate(() => {
+        const a = document.querySelector(".mochi-toast__action");
+        const lum = c => { const [r, g, b] = c.match(/[\d.]+/g).map(v => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+        const [x, y] = [lum(getComputedStyle(a).outlineColor), lum(getComputedStyle(a.closest(".mochi-toast")).backgroundColor)].sort((m, n) => n - m);
+        return [getComputedStyle(a).outlineStyle, (x + 0.05) / (y + 0.05)];
+      });
+      check(`aviso de error (${theme}): el anillo de foco de su acción se ve sobre el rojo`, ring[0] === "solid" && ring[1] >= 3, ring.join(" "));
+    }
+    await tp.evaluate(() => { document.activeElement.blur(); document.documentElement.dataset.theme = "light"; });
+    await show(tp, { title: MID, description: "Revisa la conexión.", tone: "danger" });
+    if (CHROMIUM) {
+      const cdp = await tp.context().newCDPSession(tp);
+      const { nodes } = await cdp.send("Accessibility.getFullAXTree");
+      const alert = nodes.find(n => !n.ignored && n.role?.value === "alert");
+      check("aviso de error: en el árbol de accesibilidad es una alerta con prioridad", alert?.properties?.find(x => x.name === "live")?.value?.value === "assertive", JSON.stringify(alert?.properties));
+    }
+    await show(tp, { title: "Guardado" });
+    await clear(tp);
+
+    // cuánto dura: el normal, 3 s; el error, 6
+    await fire(tp, "Guardado");
+    await sleep(2300);
+    const at23 = (await read(tp))?.text;
+    await sleep(1400);
+    check("aviso normal: sigue yéndose a los 3 s", at23 === "Guardado" && (await read(tp)) === null);
+    await fire(tp, { title: MID, tone: "danger" });
+    await sleep(5200);
+    const at52 = (await read(tp))?.text;
+    await sleep(1600);
+    check("aviso de error: dura el doble, 6 s", at52 === MID && (await read(tp)) === null, at52);
+
+    // un aviso normal no quita un error que no ha dado tiempo a leer
+    await fire(tp, { title: MID, tone: "danger" });
+    await sleep(600);
+    await fire(tp, "Guardado");
+    await sleep(2400);
+    const held = (await read(tp))?.text;
+    await sleep(2200);
+    const after = (await read(tp))?.text;
+    check("aviso normal sobre un error recién salido: espera a que se haya podido leer (4 s) y sale", held === MID && after === "Guardado", `a los 3 s «${held}», a los 5,2 s «${after}»`);
+    await clear(tp);
+    await fire(tp, { title: MID, tone: "danger", duration: Infinity });
+    await sleep(4400);
+    await fire(tp, "Guardado");
+    await sleep(500);
+    check("aviso normal sobre un error que ya se ha podido leer: lo sustituye al momento, como siempre", (await read(tp))?.text === "Guardado", (await read(tp))?.text);
+    await clear(tp);
+    // con el puntero encima, el error no se va aunque haya otro esperando
+    await fire(tp, { title: MID, tone: "danger" });
+    await sleep(500);
+    await tp.locator(".mochi-toast").hover();
+    await fire(tp, "Guardado");
+    await sleep(4600);
+    const hovered = (await read(tp))?.text;
+    await tp.mouse.move(5, 5);
+    await sleep(4400);
+    check("aviso de error con el puntero encima: no se va aunque haya otro esperando; al quitarlo, sigue la cuenta", hovered === MID && (await read(tp))?.text === "Guardado", `${hovered} → ${(await read(tp))?.text}`);
+    await clear(tp);
+
+    // id propio: se actualiza en su sitio y la cuenta vuelve a empezar
+    await fire(tp, { title: "Sin conexión", id: "net", tone: "danger", duration: 1600 });
+    await sleep(1000);
+    await tp.evaluate(() => (document.querySelector(".mochi-toast__body").dataset.mark = "1"));
+    const calm = sampleFrames(tp, () => [document.querySelectorAll(".mochi-toast [data-leaving]").length, document.querySelector(".mochi-toast .mochi-swap__layer").style.opacity, getComputedStyle(document.querySelector(".mochi-toast-wrap")).opacity].join("/"), 500);
+    await fire(tp, { title: "Sin conexión", id: "net", tone: "danger", duration: 1600 });
+    const still = new Set(await calm);
+    await sleep(600);
+    const again = await tp.evaluate(() => document.querySelector(".mochi-toast__body")?.dataset.mark);
+    check("aviso con id: repetirlo no lo reanima (la misma caja, sin entrar ni salir nada)", again === "1" && still.size === 1 && /^0\/1(\.0+)?\/1$/.test([...still][0]), [...still].join(" "));
+    await sleep(1100);
+    check("aviso con id: repetirlo reinicia la cuenta, y al acabar se va", (await read(tp)) === null);
+    await fire(tp, { title: "Subiendo…", id: "up", icon: "none", duration: Infinity });
+    await sleep(500);
+    await fire(tp, { title: LONG, id: "up", tone: "danger", duration: Infinity });
+    await sleep(900);
+    const upd = await read(tp);
+    check("aviso con id: al actualizarlo cambian su texto, su tono y su tamaño", upd.text === LONG && upd.rows > 1 && upd.shape.h > 60 && (await politeness(tp)) === "assertive", JSON.stringify(upd));
+    await tp.evaluate(() => window.__toast.dismiss("up"));
+    await sleep(600);
+    check("aviso con id: dismiss(id) lo quita", (await read(tp)) === null);
+    // «Reintentar» que actualiza su propio aviso: se queda con lo nuevo en vez de irse
+    await tp.evaluate(() => window.__toast({ title: "No se ha subido", id: "up", tone: "danger", duration: Infinity, action: { label: "Reintentar", onClick: () => window.__toast({ title: "Subiendo…", id: "up", icon: "none", duration: Infinity }) } }));
+    await sleep(700);
+    await tp.locator(".mochi-toast__action").click();
+    await sleep(700);
+    check("aviso con id: si su acción lo actualiza, se queda con lo nuevo", (await read(tp))?.text === "Subiendo…" && (await politeness(tp)) === "polite", (await read(tp))?.text);
+    await clear(tp);
+    // un error que se repite cada poco no deja esperando para siempre a lo demás
+    await fire(tp, { title: "Sin conexión", id: "net", tone: "danger" });
+    await fire(tp, "Guardado");
+    for (let i = 0; i < 4; i++) {
+      await sleep(1100);
+      if ((await read(tp))?.text !== "Guardado") await fire(tp, { title: "Sin conexión", id: "net", tone: "danger" });
+    }
+    await sleep(300);
+    check("aviso con id: un error que se repite no deja esperando a otro para siempre", (await read(tp))?.text === "Guardado", (await read(tp))?.text);
+    await clear(tp);
+    check("aviso: la región se llama «Notifications» si no se dice otra cosa", (await tp.getByRole("region", { name: "Notifications" }).count()) === 1);
+
+    // por encima de lo que se abre: se ve, se pulsa, no cierra lo de debajo y el foco no se mueve
+    for (const [id, name] of [["center", "una ventana"], ["sheet", "una hoja"], ["drawer", "un panel lateral"]]) {
+      await focusClick(tp.locator(`#open-${id}`));
+      await sleep(900);
+      const field = tp.locator(`#field-${id}`);
+      await field.focus();
+      await tp.evaluate(() => (window.__log = []));
+      const m = await show(tp, { title: LONG, tone: "danger", action: "Deshacer" });
+      const onTop = await tp.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest(".mochi-toast"), [m.shape.l + 30, m.shape.t + 20]);
+      await tp.mouse.click(m.ink.l + 10, m.ink.t + 8);
+      await sleep(300);
+      const focusText = await field.evaluate(e => document.activeElement === e);
+      await tp.screenshot({ path: `${OUT}/toast-over-${id}.png` });
+      await tp.locator(".mochi-toast__action").click();
+      await sleep(900);
+      const focusAction = await field.evaluate(e => document.activeElement === e);
+      const open = (await tp.getByRole("dialog").count()) === 1;
+      const log = await tp.evaluate(() => window.__log);
+      check(`aviso sobre ${name}: se ve por encima y su acción se puede pulsar`, onTop && log.join() === "Deshacer" && (await read(tp)) === null, `${onTop} ${log}`);
+      check(`aviso sobre ${name}: pulsarlo no la cierra ni le quita el foco`, open && focusText && focusAction, `abierta ${open}, foco tras el texto ${focusText}, tras la acción ${focusAction}`);
+      await tp.keyboard.press(TAB);
+      await sleep(100);
+      check(`aviso sobre ${name}: después, el tabulador sigue dentro`, await tp.evaluate(() => !!document.activeElement?.closest('[role="dialog"]')));
+      await tp.keyboard.press("Escape");
+      await sleep(900);
+      check(`aviso sobre ${name}: al cerrarla, el foco vuelve a su botón`, (await tp.evaluate(() => document.activeElement?.id)) === `open-${id}`, await tp.evaluate(() => document.activeElement?.id));
+    }
+    // en la página, el texto del aviso se puede seguir seleccionando (para copiar un error)
+    await show(tp, { title: MID, tone: "danger" });
+    await tp.locator(".mochi-toast__title").dblclick();
+    check("aviso: en la página, su texto se puede seleccionar", (await tp.evaluate(() => String(getSelection()).trim().length)) > 1);
+    await clear(tp);
+
+    // nombre y distancia del borde
+    await go6(tp, "#/_cases/toast-custom");
+    await show(tp, "Guardado");
+    const far = async p => p.evaluate(() => Math.round(innerHeight - document.querySelector(".mochi-toast").getBoundingClientRect().bottom));
+    check("aviso: el nombre de la región se puede cambiar", (await tp.getByRole("region", { name: "Avisos" }).count()) === 1 && (await tp.getByRole("region", { name: "Notifications" }).count()) === 0);
+    check("aviso: la distancia del borde admite un valor CSS (6rem)", (await far(tp)) === 96, String(await far(tp)));
+    if (CHROMIUM) {
+      const cdp = await tp.context().newCDPSession(tp);
+      await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: 47, left: 0, right: 0, bottom: 34 } });
+      await sleep(200);
+      check("aviso: con esa distancia, queda por encima de la zona segura", (await far(tp)) === 130, String(await far(tp)));
+    }
+    await tp.close();
+
+    // «reducir movimiento»: el cambio es inmediato
+    const tr = await open({ reducedMotion: "reduce", viewport: { width: 390, height: 844 } });
+    await go6(tr);
+    await show(tr, "Guardado", 300);
+    const jump = sampleFrames(tr, () => Math.round(document.querySelector(".mochi-toast").getBoundingClientRect().height), 400);
+    await fire(tr, { title: LONG, tone: "danger", duration: Infinity });
+    const hs = [...new Set(await jump)];
+    check("aviso con movimiento reducido: pasa de una línea a varias sin animar", hs.length <= 2 && hs.at(-1) > 60, hs.join(" "));
+    await tr.close();
+
+    // oscuro, y a ojo
+    const td = await open({ viewport: { width: 390, height: 844 } });
+    await td.evaluate(() => localStorage.setItem("mochi-site-theme", "dark"));
+    await go6(td);
+    for (const [name, o] of [["normal", { title: "Diseño entregado", description: "Puedes deshacerlo.", action: "Deshacer" }], ["error", { title: LONG, tone: "danger", action: "Reintentar" }]]) {
+      await show(td, o);
+      await td.screenshot({ path: `${OUT}/toast-dark-${name}.png` });
+    }
+    await td.close();
+
+    // modo desarrollo (React pinta dos veces): sale ya con su tamaño, y la cuenta no se acorta
+    const tv = await open({ viewport: { width: 390, height: 844 } });
+    await go6(tv, "#/_cases/toast", DEV_URL);
+    const first = sampleFrames(tv, () => Math.round(document.querySelector(".mochi-toast").offsetHeight), 500);
+    await fire(tv, { title: LONG, tone: "danger", duration: Infinity });
+    const fh = [...new Set((await first).filter(x => x !== null))];
+    check("desarrollo: un aviso de varias líneas sale ya con su tamaño", fh.length === 1 && fh[0] > 60, fh.join(" "));
+    await tv.close();
+  }
+
   // ---------------------------------------------------------------- esquinas anidadas
   // Toda forma de Mochi que llega a la esquina de otra forma de Mochi lleva el radio de la regla
   // («Esquinas anidadas» en design-system-src/README.md, la cuenta en scripts/nested-radius.mjs):
@@ -2941,6 +3271,9 @@ try {
     await ng.getByRole("button", { name: "Show toast" }).click();
     await sleep(900);
     await sweepNow("aviso con acción");
+    await ng.getByRole("button", { name: "Long text" }).click();
+    await sleep(900);
+    await sweepNow("aviso de varias líneas con acción");
     check("esquinas anidadas: cada forma de Mochi en la esquina de otra lleva el radio de la regla", fails.length === 0 && pairs > 20, fails.length ? fails.join(" | ") : `solo ${pairs} esquinas medidas`);
     await ng.close();
   }

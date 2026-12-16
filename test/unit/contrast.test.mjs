@@ -27,7 +27,7 @@ function ratio(fgName, bgName, theme, base = "canvas") {
   return (a + 0.05) / (b + 0.05);
 }
 
-// [texto, fondo, mínimo]: 4.5 para texto normal, 3 para gráficos, iconos y bordes de foco.
+// [texto, fondo, mínimo, base si el fondo es translúcido]: 4.5 para texto normal, 3 para gráficos, iconos y bordes de foco.
 // `accent` es un pastel: va sobre `solid` o lleva texto encima, nunca solo sobre el lienzo claro;
 // para eso está `accent-strong`.
 const PAIRS = [
@@ -41,13 +41,15 @@ const PAIRS = [
   ["danger", "canvas", 3], ["danger", "surface", 3],
   ["danger-strong", "canvas", 4.5], ["danger-strong", "surface", 4.5],
   ["focus-ring", "canvas", 3], ["focus-ring", "surface", 3],
+  // el aviso: su acción, sobre la forma negra y sobre el rojo
+  ["on-solid", "solid-subtle", 4.5, "solid"], ["on-danger", "solid-subtle", 4.5, "danger"],
 ];
 
 for (const theme of Object.keys(colors)) {
   test(`contrastes del tema ${theme}`, () => {
     const fails = [];
-    for (const [fg, bg, min] of PAIRS) {
-      const r = ratio(fg, bg, theme);
+    for (const [fg, bg, min, base] of PAIRS) {
+      const r = ratio(fg, bg, theme, base);
       if (r < min) fails.push(`${fg} sobre ${bg}: ${r.toFixed(2)} (mínimo ${min})`);
     }
     assert.deepEqual(fails, []);

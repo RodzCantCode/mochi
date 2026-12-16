@@ -31,8 +31,11 @@ import {
   Switch,
   TextField,
   TextArea,
+  Toaster,
   ToggleGroup,
   Tooltip,
+  Drawer,
+  toast,
   useButtonStatus,
 } from "../src/index.js";
 
@@ -613,7 +616,44 @@ function PaletteLive() {
   );
 }
 
+/**
+ * Avisos: `window.__toast` es `toast`, para lanzar desde la prueba el que haga falta, y una ventana,
+ * una hoja y un panel lateral con un campo, para verlos encima.
+ */
+function Toasts() {
+  const [layer, setLayer] = useState<"center" | "sheet" | "drawer" | null>(null);
+  useEffect(() => {
+    (window as unknown as { __toast: typeof toast }).__toast = toast;
+  }, []);
+  const close = (open: boolean) => !open && setLayer(null);
+  return (
+    <div className="stage">
+      <Button id="open-center" onClick={() => setLayer("center")}>Open dialog</Button>
+      <Button id="open-sheet" onClick={() => setLayer("sheet")}>Open sheet</Button>
+      <Button id="open-drawer" onClick={() => setLayer("drawer")}>Open drawer</Button>
+      <Dialog open={layer === "center"} onOpenChange={close} presentation="center" title="Edit">
+        <TextField label="Name" id="field-center" />
+      </Dialog>
+      <Dialog open={layer === "sheet"} onOpenChange={close} presentation="sheet" title="Edit">
+        <TextField label="Name" id="field-sheet" />
+      </Dialog>
+      <Drawer open={layer === "drawer"} onOpenChange={close} title="Edit">
+        <TextField label="Name" id="field-drawer" />
+      </Drawer>
+    </div>
+  );
+}
+
 const CASES: Record<string, () => ReactNode> = {
+  toast: () => <Toasts />,
+  // el aviso con otro nombre y la distancia en CSS (por encima de una barra de abajo y de la zona
+  // segura); aquí no sale el <Toaster /> del sitio
+  "toast-custom": () => (
+    <>
+      <Toasts />
+      <Toaster label="Avisos" offset="calc(env(safe-area-inset-bottom) + 6rem)" />
+    </>
+  ),
   "lost-origin": () => <LostOrigin />,
   "forms-reset": () => <FormsReset />,
   "new-forms": () => <NewFormsReset />,
