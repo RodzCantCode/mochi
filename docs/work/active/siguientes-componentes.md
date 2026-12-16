@@ -1,8 +1,8 @@
 # Siguientes componentes de Mochi
 
 > **Actualizado:** 2026-12-16. La 0.6.0, pedida por `phsport-app` para dejar `sonner`: avisos con
-> textos largos y errores (`toast()` y `Toaster`). Hecha y probada; **sin publicar**: la etiqueta
-> la decide el usuario.
+> textos largos y errores (`toast()` y `Toaster`), y el arreglo de la página que encogía al abrir
+> una ventana. Aprobada por el usuario y subida a GitHub (etiqueta `v0.6.0`).
 > Antes (2026-12-15), la 0.5.0, aprobada por el usuario y subida a GitHub (etiqueta
 > `v0.5.0`): la navegación inferior (`BottomNav`), botones en la cabecera de `Dialog`, el arreglo
 > del ancho de pantalla en el móvil (la hoja, y lo demás que se abre encima, podía salir más
@@ -395,12 +395,15 @@ interacción en verde y su ficha publicada en el sistema de diseño.
   - `Tooltip`: `offset`, la distancia en px entre el globo y lo que explica (8 si no se dice).
     La barra lateral de la app plegada necesita 20, para que el globo salga fuera de su placa.
   La sidebar sigue esperando el visto bueno del usuario a su diseño.
-- **0.6.0, pedida por `phsport-app` (2026-12-16; sin publicar):** la app cambia `sonner` por los
+- **0.6.0, pedida por `phsport-app` (subida el 2026-12-16):** la app cambia `sonner` por los
   avisos de Mochi, y hacían falta errores y frases enteras. `toast()` gana `description`,
   `tone: "danger"` e `id`, y los textos largos se parten en líneas; `Toaster`, `label` y un
   `offset` que también acepta CSS. Un aviso de una línea se ve igual que en la 0.5.0. Lo que hace
   cada cosa está en la [ficha de Toast](../../../design-system-src/components/Toast/README.md); el
   porqué, en «Decisiones tomadas». Casos ocultos: `#/_cases/toast` y `#/_cases/toast-custom`.
+  Trae también un arreglo: con `scrollbar-gutter: stable`, la página encogía lo que mide la barra
+  al abrir una capa. El hueco se mide ahora en la caja de la página y no en `clientWidth`, que
+  Chromium da sin descontarlo. La 0.5.0 tiene el fallo.
 - **Plan acordado:** pulir Mochi aquí antes de integrarlo en `phsport-app` (en una sesión aparte
   en esa carpeta; el mensaje para arrancarla se le dio al usuario en el chat).
 - El usuario probó en su iPhone (Safari) la paleta y la hoja de «Rename» tras los arreglos:
