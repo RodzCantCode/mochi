@@ -41,6 +41,8 @@ export interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement
   successLabel?: string;
 }
 
+// el alto lo pone el CSS (`--mochi-button-height-*`, para que cada proyecto lo ajuste); aquí, el
+// de fábrica, que da la medida del arco y del check
 const SIZES = {
   sm: { h: 36, px: 16 },
   md: { h: 44, px: 20 },
@@ -77,8 +79,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
         tone={variant}
         radius="pill"
         contentKey={status}
-        height={h}
-        width={busy || iconOnly ? h : undefined}
+        height="css"
+        width={busy || iconOnly ? "height" : undefined}
         padding={busy || iconOnly ? "0" : `0 ${px}px`}
         pressScale={busy ? undefined : 0.965}
         holdSpace
@@ -141,7 +143,7 @@ export const LinkButton = forwardRef<HTMLAnchorElement, LinkButtonProps>(functio
   { as = "a", variant = "solid", size = "md", icon, iconOnly, fullWidth, children, className, ...rest },
   ref,
 ) {
-  const { h, px } = SIZES[size];
+  const { px } = SIZES[size];
   return (
     <MorphBox
       ref={ref}
@@ -149,8 +151,8 @@ export const LinkButton = forwardRef<HTMLAnchorElement, LinkButtonProps>(functio
       tone={variant}
       radius="pill"
       contentKey="idle"
-      height={h}
-      width={iconOnly ? h : undefined}
+      height="css"
+      width={iconOnly ? "height" : undefined}
       padding={iconOnly ? "0" : `0 ${px}px`}
       pressScale={0.965}
       fullWidth={fullWidth && !iconOnly}

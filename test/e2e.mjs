@@ -3283,6 +3283,73 @@ try {
     await ng.close();
   }
 
+  // altos ajustables: con las variables del README, los botones y los campos miden lo que se pide,
+  // siguen a una regla @media y lo que depende del alto (círculo al cargar, etiqueta y texto) también
+  {
+    const hs = await open({ viewport: { width: 1280, height: 900 } });
+    await hs.addStyleTag({ content: "@media (min-width: 900px) { :root { --mochi-button-height-sm: 30px; --mochi-button-height-md: 36px; --mochi-button-height-lg: 48px; --mochi-field-height: 44px; --mochi-select-height-sm: 34px; --mochi-segment-height-md: 36px; } }" });
+    const heights = sel => hs.locator(sel).evaluateAll(els => els.map(e => e.offsetHeight).filter(Boolean));
+    const all = (list, n) => list.length > 0 && list.every(h => h === n);
+    await hs.goto(URL_ + "#/button");
+    await sleep(600);
+    const md = '.mochi-button[data-size="md"]';
+    check("altos: el botón toma el de su variable", all(await heights(md), 36), JSON.stringify(await heights(md)));
+    const go = hs.locator(`${md}:not([data-icon-only]):not([disabled])`).first();
+    await go.click();
+    await sleep(450);
+    const st = await go.evaluate(e => [e.dataset.status, e.offsetWidth, e.offsetHeight]);
+    check("altos: cargando sigue siendo un círculo", st[0] === "idle" || Math.abs(st[1] - st[2]) <= 1, JSON.stringify(st));
+    await hs.setViewportSize({ width: 800, height: 900 });
+    await sleep(600);
+    check("altos: al dejar de cumplirse la regla, vuelve al de fábrica", all(await heights(md), 44), JSON.stringify(await heights(md)));
+    await hs.setViewportSize({ width: 1280, height: 900 });
+    await hs.goto(URL_ + "#/text-field");
+    await sleep(600);
+    const line = '.mochi-field[data-size="md"] .mochi-field__line';
+    check("altos: el campo toma el suyo", all(await heights(line), 44), JSON.stringify(await heights(line)));
+    const input = hs.locator('.mochi-field[data-size="md"] .mochi-field__input').first();
+    await input.fill("Prueba");
+    await sleep(500);
+    const f = await input.evaluate(e => {
+      const b = e.getBoundingClientRect(), l = e.parentElement.querySelector(".mochi-field__label").getBoundingClientRect(), c = getComputedStyle(e);
+      return { top: l.top - b.top, gap: b.top + parseFloat(c.paddingTop) - l.bottom, bottom: parseFloat(c.paddingBottom) };
+    });
+    check("altos: la etiqueta y el texto caben sin pisarse", f.top >= 2 && f.gap >= -1 && f.bottom >= 2, JSON.stringify(f));
+    const sm = await hs.locator('.mochi-field[data-size="sm"]').first().evaluate(e => {
+      const i = e.querySelector("input"), c = getComputedStyle(i);
+      return { h: e.querySelector(".mochi-field__line").offsetHeight, name: i.getAttribute("aria-label"), label: !!e.querySelector("label"), hint: getComputedStyle(i, "::placeholder").opacity, pad: c.paddingTop };
+    });
+    check("campo compacto: 40 px, sin etiqueta a la vista y con su nombre y su marcador", sm.h === 40 && sm.name === "Search projects" && !sm.label && sm.hint === "1" && sm.pad === "0px", JSON.stringify(sm));
+    // al montar y al volver a verse, nada crece desde cero (con los altos de fábrica)
+    await hs.setViewportSize({ width: 800, height: 900 });
+    await hs.goto(URL_ + "#/text-field");
+    await sleep(300);
+    const grow = await hs.evaluate(async () => {
+      const seen = new Map();
+      location.hash = "#/button";
+      for (let i = 0; i < 40; i++) {
+        await new Promise(r => requestAnimationFrame(() => setTimeout(r)));
+        for (const e of document.querySelectorAll(".mochi-button[data-full-width]")) seen.set(e, [...(seen.get(e) ?? []), e.offsetWidth]);
+      }
+      return [...seen.values()].map(w => [w[0], Math.min(...w), w.at(-1)]);
+    });
+    check("a todo el ancho: al montar ya mide lo suyo", grow.length > 0 && grow.every(([a, min, end]) => end > 60 && a === end && min === end), JSON.stringify(grow));
+    const back = await hs.evaluate(async () => {
+      const e = document.querySelector(".mochi-button[data-icon-only]"), p = e.parentElement, wait = t => new Promise(r => setTimeout(r, t));
+      p.style.display = "none";
+      await wait(500);
+      p.style.display = "";
+      const out = [];
+      for (let i = 0; i < 20; i++) {
+        await new Promise(r => requestAnimationFrame(() => setTimeout(r)));
+        out.push([e.offsetWidth, e.offsetHeight, parseFloat(e.style.borderRadius.replace("min(", ""))].join());
+      }
+      return [...new Set(out)];
+    });
+    check("botón de icono: escondido y vuelto a enseñar, sigue siendo su círculo", back.length === 1 && back[0].split(",")[0] === back[0].split(",")[1], JSON.stringify(back));
+    await hs.close();
+  }
+
   check("sin errores en la consola", errors.length === 0, errors.join(" | "));
 } catch (e) {
   check("la prueba terminó sin excepciones", false, e.stack);

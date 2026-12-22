@@ -32,10 +32,13 @@ export interface MorphBoxProps extends Omit<HTMLAttributes<HTMLElement>, "childr
   radius?: number | "pill";
   /** Identidad del contenido: al cambiar, el contenido se cambia con desenfoque. */
   contentKey: string | number;
-  /** Ancho fijo en px; si no, el del contenido. */
-  width?: number;
-  /** Alto fijo en px; si no, el del contenido. */
-  height?: number;
+  /** Ancho fijo en px, o `"height"` para que sea igual que su alto (un círculo); si no, el del contenido. */
+  width?: number | "height";
+  /**
+   * Alto fijo en px, o `"css"` si lo pone la hoja de estilos (p. ej. con una variable que cada
+   * proyecto ajusta): la forma lo mide y lo sigue, sin escribirlo. Si no, el del contenido.
+   */
+  height?: number | "css";
   /** Relleno alrededor del contenido (CSS). */
   padding?: string;
   /** Escala al pulsar (p. ej. 0.965). Sin ella, la forma no reacciona a la pulsación. */
@@ -64,7 +67,8 @@ export interface MorphBoxProps extends Omit<HTMLAttributes<HTMLElement>, "childr
 function measureFreeWidth(el: HTMLElement, contentWidth: number, rest: FlexRest | null): number {
   const s = el.style;
   const saved = [s.width, s.minWidth, s.flexShrink, s.flexGrow, s.flexBasis, s.marginLeft, s.marginRight] as const;
-  s.width = "";
+  // no vacío: cargando y sin medir, el CSS le da el ancho del círculo
+  s.width = "100%";
   s.minWidth = `${contentWidth}px`;
   if (rest) [s.flexShrink, s.flexGrow, s.flexBasis] = rest;
   s.marginLeft = "";
@@ -89,8 +93,8 @@ export const MorphBox = forwardRef<HTMLElement, MorphBoxProps>(function MorphBox
     tone = "solid",
     radius = "pill",
     contentKey,
-    width,
-    height,
+    width: widthProp,
+    height: heightProp,
     padding,
     pressScale,
     accessory,
@@ -113,15 +117,27 @@ export const MorphBox = forwardRef<HTMLElement, MorphBoxProps>(function MorphBox
   const reveal = useRef<HTMLSpanElement>(null);
   const [contentEl, setContentEl] = useState<HTMLSpanElement | null>(null);
   const size = useElementSize(contentEl);
+  // con el alto en manos del CSS, se mide la forma: así sigue también a una regla @media
+  const cssHeight = heightProp === "css";
+  const [shapeEl, setShapeEl] = useState<HTMLElement | null>(null);
+  useIsoLayoutEffect(() => setShapeEl(shape.current));
+  const shapeSize = useElementSize(cssHeight ? shapeEl : null);
+  // escondida (display: none) mide 0, y eso no es un alto: vale el último bueno. Si no, al volver
+  // a verse crecería desde nada
+  const lastHeight = useRef<number | undefined>(undefined);
+  if (shapeSize?.height) lastHeight.current = shapeSize.height;
+  const height = cssHeight ? lastHeight.current : heightProp;
+  // el círculo espera a esa medida: mientras tanto su ancho también es el del CSS
+  const square = widthProp === "height";
+  const width = square ? height : widthProp;
   // a todo el ancho: el ancho libre lo da el contenedor (nunca menos que el contenido)
   const contentW = size?.width ?? 0;
   const [freeW, setFreeW] = useState<number | null>(null);
   const fullTarget = fullWidth && freeW !== null ? freeW : undefined;
   const tw = width ?? (fullWidth ? fullTarget : size?.width);
   const th = height ?? size?.height;
-  const measured = tw !== undefined && th !== undefined;
+  const measured = tw !== undefined && th !== undefined && !(cssHeight && height === undefined);
   const everMeasured = useRef(false);
-  const firstMeasure = measured && !everMeasured.current;
   // a todo el ancho y en reposo, el ancho lo pone el CSS (se apunta al pintar): si entonces cambia
   // el contenedor, la forma ya está en su sitio y el muelle solo se pone al día, sin animar
   const cssWidth = useRef(false);
@@ -145,6 +161,10 @@ export const MorphBox = forwardRef<HTMLElement, MorphBoxProps>(function MorphBox
   // luego los escriben los muelles. Sin esto, hasta medirse saldría con el alto de su texto (y
   // saltaría al hidratar), o con ancho 0 si los dos están fijados
   const [initialSize] = useState(() => ({ width, height }));
+  // al pasar de un alto escrito a uno del CSS, fuera el que dejó el muelle: mandaría él
+  useIsoLayoutEffect(() => {
+    if (cssHeight && shape.current) shape.current.style.height = "";
+  }, [cssHeight]);
 
   const handle = useSprings(
     {
@@ -183,7 +203,7 @@ export const MorphBox = forwardRef<HTMLElement, MorphBoxProps>(function MorphBox
           st.flexBasis = "auto";
         }
       } else el.style.width = `${w}px`;
-      el.style.height = `${h}px`;
+      if (!cssHeight) el.style.height = `${h}px`;
       // dentro de una ventana, un panel o una tarjeta, el radio anidado que fija el contenedor
       // (--mochi-nested-radius) es el tope: la píldora pasa a sus esquinas
       el.style.borderRadius = `min(${r}px, var(--mochi-nested-radius, ${r}px))`;
@@ -212,7 +232,9 @@ export const MorphBox = forwardRef<HTMLElement, MorphBoxProps>(function MorphBox
         setBaseTone(tone);
       }
     },
-    { immediate: firstMeasure || followsContainer },
+    // hasta tener todas las medidas (llegan en renders distintos) no se anima ninguna: el ancho
+    // saldría hacia su sitio desde 0 mientras se espera al alto
+    { immediate: !everMeasured.current || followsContainer },
   );
   // se apunta cuando ya se ha pintado: en desarrollo React renderiza dos veces seguidas y, si se
   // apuntara al renderizar, la segunda pasada animaría la primera medida desde ancho 0

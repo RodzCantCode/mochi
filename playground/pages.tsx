@@ -198,6 +198,15 @@ export const PAGES: Page[] = [
     sections: [
       { title: "Formulario", hint: "Escribe un correo a medias y sal del campo, o envía vacío: el error aparece y el foco va al primer campo mal.", render: () => <SignUpDemo /> },
       { title: "Estados", hint: "Relleno, con icono, correcto, con error y desactivado.", render: () => <FieldStates /> },
+      {
+        title: "Compacto",
+        hint: "Para una barra de herramientas: la etiqueta no se ve, solo nombra el campo.",
+        render: () => (
+          <div className="stage col form">
+            <TextField size="sm" type="search" label="Search projects" placeholder="Search" icon={<SearchIcon size={18} />} />
+          </div>
+        ),
+      },
     ],
   },
   {

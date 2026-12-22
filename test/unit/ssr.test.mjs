@@ -1,6 +1,7 @@
 // Cada componente se puede renderizar en el servidor (Astro, Next.js) sin navegador.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createElement as h } from "react";
 import { renderToString } from "react-dom/server";
 import * as M from "../../dist/index.js";
@@ -21,6 +22,7 @@ const cases = {
   Toaster: h(M.Toaster),
   MorphBox: h(M.MorphBox, { contentKey: "x" }, "Hello"),
   TextField: h(M.TextField, { label: "Email", defaultValue: "a@b.co", error: "Wrong", valid: false }),
+  "TextField compacto": h(M.TextField, { size: "sm", label: "Search", type: "search" }),
   "TextField contraseña": h(M.TextField, { label: "Password", type: "password", description: "8+" }),
   Dialog: h(M.Dialog, { open: true, onOpenChange() {}, title: "Delete?", actions: h(M.Button, null, "OK") }),
   Menu: h(M.Menu, { items: [{ id: "a", label: "A", onSelect() {} }, { type: "separator" }] }, h(M.Button, { iconOnly: true, "aria-label": "More" }, h(M.MoreIcon))),
@@ -183,13 +185,19 @@ test("SSR: un botón escrito en un componente de servidor llega sin resolver y s
 
 test("SSR: lo que tiene el tamaño fijado lo lleva ya en el HTML del servidor", () => {
   const tag = (html, cls) => new RegExp(`<[^>]*${cls}[^>]*>`).exec(html)?.[0] ?? "";
-  // cargando es un círculo: sin el ancho, mediría 0 px hasta que llegara JavaScript
-  const loading = tag(renderToString(h(M.Button, { status: "loading" }, "Save")), "mochi-button");
-  assert.match(loading, /width:44px/);
-  assert.match(loading, /height:44px/);
-  assert.match(tag(renderToString(h(M.Select, { label: "Sort", size: "sm", options: [{ value: "a", label: "A" }] })), "mochi-select__pill"), /height:40px/);
   assert.match(tag(renderToString(h(M.CommandPaletteTrigger, { onClick() {} })), "mochi-trigger"), /height:56px/);
   assert.match(tag(renderToString(h(M.MorphBox, { contentKey: "x", height: 48 }, "Hello")), "mochi-morph"), /height:48px/);
+});
+
+test("SSR: el alto de botones y selectores lo pone la hoja de estilos, y cargando también el ancho", () => {
+  const css = readFileSync(new URL("../../dist/styles.css", import.meta.url), "utf8");
+  // cargando es un círculo: sin el ancho, mediría 0 px hasta que llegara JavaScript
+  const loading = renderToString(h(M.Button, { status: "loading" }, "Save"));
+  assert.match(loading, /data-status="loading"/);
+  assert.doesNotMatch(loading, /height:\d/);
+  assert.match(css, /\.mochi-button:is\(\[data-status="?loading"?\][^{]*\{\s*width: ?var\(--_h\)/);
+  assert.match(css, /--mochi-button-height-md, ?44px/);
+  assert.match(css, /\.mochi-select__pill\s*\{\s*height: ?var\(--mochi-select-height-sm, ?40px\)/);
 });
 
 test("SSR: con la primera pestaña desactivada, la elegida y la parada de Tab son la siguiente", () => {

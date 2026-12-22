@@ -1,6 +1,10 @@
 # Siguientes componentes de Mochi
 
-> **Actualizado:** 2026-12-16. La 0.6.0, pedida por `phsport-app` para dejar `sonner`: avisos con
+> **Actualizado:** 2026-12-22. La 0.7.0, pedida por `phsport-app` para aprovechar mejor la pantalla:
+> los altos de botones, campos, desplegables y controles segmentados se ajustan en cada proyecto con
+> variables CSS (sin tocarlas, miden lo de siempre), y `TextField` tiene un tamaño compacto
+> (`size="sm"`). Está en el README, «Altos de botones y campos».
+> Antes (2026-12-16), la 0.6.0, pedida por `phsport-app` para dejar `sonner`: avisos con
 > textos largos y errores (`toast()` y `Toaster`), y el arreglo de la página que encogía al abrir
 > una ventana. Aprobada por el usuario y subida a GitHub (etiqueta `v0.6.0`).
 > Antes (2026-12-15), la 0.5.0, aprobada por el usuario y subida a GitHub (etiqueta
@@ -395,6 +399,10 @@ interacción en verde y su ficha publicada en el sistema de diseño.
   - `Tooltip`: `offset`, la distancia en px entre el globo y lo que explica (8 si no se dice).
     La barra lateral de la app plegada necesita 20, para que el globo salga fuera de su placa.
   La sidebar sigue esperando el visto bueno del usuario a su diseño.
+- **0.7.0, pedida por `phsport-app` (2026-12-22):** altos ajustables y `TextField` compacto. El alto
+  ya no lo escribe JavaScript: lo pone el CSS y `MorphBox` lo mide (`height="css"`), así que también
+  sigue a una regla `@media`. Se descartó cambiar los altos de fábrica: habría movido los demás
+  proyectos.
 - **0.6.0, pedida por `phsport-app` (subida el 2026-12-16):** la app cambia `sonner` por los
   avisos de Mochi, y hacían falta errores y frases enteras. `toast()` gana `description`,
   `tone: "danger"` e `id`, y los textos largos se parten en líneas; `Toaster`, `label` y un

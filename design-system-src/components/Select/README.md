@@ -12,7 +12,7 @@ Para elegir una opción entre varias (talla, país, orden). Con dos o tres opcio
 - `options`: `[{ value, label, disabled? }]`.
 - `value` + `onValueChange`, o `defaultValue`.
 - `placeholder`: el texto mientras no hay nada elegido («Choose a country»).
-- `size`: `"md"` (campo de 56 px, como `TextField`) o `"sm"` (píldora de 40 px para barras de herramientas, que cambia de ancho con la opción).
+- `size`: `"md"` (campo de 56 px, como `TextField`) o `"sm"` (píldora de 40 px para barras de herramientas, que cambia de ancho con la opción). Los altos se ajustan por proyecto (README, «Altos de botones y campos»).
 - `name` si debe viajar en un formulario; `disabled`; `placement` como en `Menu`.
 
 ## Reglas

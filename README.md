@@ -43,7 +43,7 @@ Todos se manejan con teclado y lector de pantalla, y respetan «reducir movimien
 Se instala desde GitHub, fijando una versión (una etiqueta del repositorio). Así el proyecto no cambia aunque Mochi siga avanzando, y se pasa a otra versión cuando se decide:
 
 ```bash
-npm install github:RodzCantCode/mochi#v0.6.0
+npm install github:RodzCantCode/mochi#v0.7.0
 ```
 
 Al instalarse, npm lo compila solo. Probado en un proyecto vacío con React 18.3 (el 2026-10-01 la 0.2.0, la 0.3.0 y la 0.3.1; el 2026-11-30 la 0.3.2; el 2026-12-01 la 0.4.0; el 2026-12-15 la 0.5.0): se instalan y los componentes se renderizan en el servidor. En un despliegue real también funciona: la web de Horizon Sport (https://www.horizonsport.co) usa `github:RodzCantCode/mochi#v0.3.0` y Vercel la instala y compila desde GitHub en cada despliegue desde el 2026-10-01.
@@ -167,6 +167,31 @@ Para cambiar un valor: edita el JSON y ejecuta `npm run build`. No edites `src/t
 Los radios de lo que va dentro de otra forma y llega a su esquina (el resaltado de la opción activa, la carátula del reproductor) no llevan valor en el JSON: llevan `nest`, con el radio de fuera, la separación y, si hace falta, el radio propio, y `scripts/nested-radius.mjs` los calcula con la regla de «Esquinas anidadas» de la guía (`design-system-src/README.md`). Salen como cualquier otro radio (`--mochi-radius-row`, `radius["radius-row"]`, y ya calculados en `mochi-ui/tokens.json`). `npm test` comprueba la cuenta y `npm run test:e2e` mide en el sitio de pruebas cada forma de Mochi que llega a la esquina de otra: un componente nuevo que no la cumpla falla ahí.
 
 Dentro de una ventana, un panel o una tarjeta, los botones y las pestañas de Mochi no son píldoras: toman el radio anidado que el contenedor fija con la variable CSS `--mochi-nested-radius`. Las de Mochi ya la fijan; en una tarjeta de tu proyecto, ponla tú, con un token (`--mochi-radius-xl-control` en una tarjeta de `radius-xl` con 16 a 40 px de relleno, `--mochi-radius-lg-control` en una de `radius-lg` con 11 a 27) o con la cuenta en CSS: `--mochi-nested-radius: max(28px - 20px, 28px / 2)` para una tarjeta de radio 28 con relleno 20.
+
+## Altos de botones y campos
+
+Los altos se ajustan en cada proyecto con variables CSS. Sin tocarlas, miden lo de siempre:
+
+| Variable | De fábrica | Qué mide |
+|---|---|---|
+| `--mochi-button-height-sm`, `-md`, `-lg` | 36, 44, 56 px | `Button` y `LinkButton` |
+| `--mochi-field-height` | 56 px (mínimo 42) | `TextField` y `Select` |
+| `--mochi-field-height-sm` | 40 px | `TextField` compacto (`size="sm"`) |
+| `--mochi-select-height-sm` | 40 px | `Select` compacto |
+| `--mochi-segment-height-sm`, `-md` | 38, 44 px | `SegmentedControl` |
+
+Valen para toda la página o para un trozo, y pueden cambiar con la pantalla. Por ejemplo, más finos solo donde se usa ratón:
+
+```css
+@media (min-width: 768px) and (pointer: fine) {
+  :root {
+    --mochi-button-height-md: 36px;
+    --mochi-field-height: 44px;
+  }
+}
+```
+
+En pantallas táctiles, deja los botones en 44 px: es lo que pide un dedo. Lo que se abre encima (ventanas, hojas, menús) se pinta al final de `<body>`: para que lo siga, ponlas en `:root`. `TextArea` crece con su texto y no usa el alto de campo.
 
 ## Movimiento
 

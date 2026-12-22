@@ -29,7 +29,7 @@ export interface SelectProps {
   onValueChange?: (value: string) => void;
   /** Texto mientras no hay nada elegido. */
   placeholder?: string;
-  /** `md`: campo de 56 px como TextField. `sm`: píldora compacta para barras de herramientas. */
+  /** `md`: un campo, del alto de TextField. `sm`: píldora compacta para barras de herramientas. */
   size?: "md" | "sm";
   /** Nombre en un formulario. */
   name?: string;
@@ -197,7 +197,7 @@ export function Select({
             as="button"
             tone="surface"
             contentKey={selected?.value ?? "\u0000placeholder"}
-            height={40}
+            height="css"
             padding="0 14px 0 18px"
             pressScale={0.965}
             className="mochi-select__pill"

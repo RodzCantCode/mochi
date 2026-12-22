@@ -15,6 +15,7 @@ import {
   type InputHTMLAttributes,
   type ReactNode,
 } from "react";
+import { useIsoLayoutEffect } from "../internal/useIsoLayoutEffect.js";
 import { useSprings } from "../motion/useSprings.js";
 import { springs } from "../tokens.js";
 import { useControllable } from "../internal/useControllable.js";
@@ -39,6 +40,12 @@ export interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElemen
   valid?: boolean;
   /** Icono a la izquierda (p. ej. <SearchIcon />). */
   icon?: ReactNode;
+  /**
+   * `md`: la etiqueta va dentro y sube al escribir. `sm`: compacto, para barras de herramientas
+   * (un buscador): la etiqueta no se ve, solo nombra el campo, y `placeholder` está siempre a la
+   * vista (sin él, enseña la etiqueta).
+   */
+  size?: "md" | "sm";
   /** Clase del contenedor (la del <input> va en `inputClassName`). */
   className?: string;
   inputClassName?: string;
@@ -46,8 +53,8 @@ export interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElemen
   hidePasswordLabel?: string;
 }
 
-const H = 56; // alto de la píldora
-const LIFT = -8; // la etiqueta sube hasta 9 px del borde
+// el alto lo pone el CSS (`--mochi-field-height`), y de él salen los márgenes de dentro
+const LIFT = -8; // lo que sube la etiqueta (con 56 px de alto, hasta 9 del borde)
 const SHRINK = 0.75; // y se queda en 12 px
 
 export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function TextField(
@@ -60,6 +67,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
     error,
     valid,
     icon,
+    size = "md",
     className,
     inputClassName,
     showPasswordLabel = "Show password",
@@ -74,6 +82,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
     onAnimationStart,
     style,
     "aria-describedby": describedBy,
+    "aria-label": ariaLabel,
     ...rest
   },
   ref,
@@ -94,10 +103,14 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
   // la etiqueta sube y se encoge; con un muelle, así se puede enfocar y desenfocar a mitad
   const labelEl = useRef<HTMLLabelElement>(null);
   const [initial] = useState(() => (floated ? `translateY(${LIFT}px) scale(${SHRINK})` : ""));
-  useSprings({ f: floated ? 1 : 0 }, springs.snappy, ({ f }) => {
+  const placeLabel = ({ f }: { f: number }) => {
     const el = labelEl.current;
     if (el) el.style.transform = `translateY(${(LIFT * f).toFixed(3)}px) scale(${(1 - (1 - SHRINK) * f).toFixed(4)})`;
-  });
+  };
+  const lift = useSprings({ f: floated ? 1 : 0 }, springs.snappy, placeLabel);
+  // al pasar de compacto a normal la etiqueta es nueva: se pone donde va el muelle
+  const compact = size === "sm";
+  useIsoLayoutEffect(() => placeLabel(lift.read()), [compact]);
 
   // la fila del mensaje crece o se recoge con la forma; el texto entra con desenfoque
   const hasMessage = hasFieldMessage(description, error);
@@ -114,27 +127,31 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
     return () => form.removeEventListener("reset", onReset);
   }, []);
 
+  const side = compact ? 16 : 22;
+  const left = icon ? (compact ? 42 : 50) : side;
   const trailing = (password ? 40 : 0) + (valid ? 30 : 0);
   return (
     <div
       className={cx("mochi-field", className)}
+      data-size={size}
       data-floated={floated || undefined}
       data-focused={focused || undefined}
       data-invalid={invalid || undefined}
       data-valid={valid || undefined}
       data-disabled={disabled || undefined}
     >
-      <div className="mochi-field__box" style={{ height: H }}>
+      <div className="mochi-field__box mochi-field__line">
         <input
           {...rest}
           ref={mergeRefs(ref, input)}
           id={id}
           type={password && revealed ? "text" : type}
           className={cx("mochi-field__input", inputClassName)}
-          style={{ ...style, paddingLeft: icon ? 50 : 22, paddingRight: 22 + trailing }}
+          style={{ ...style, paddingLeft: left, paddingRight: side + trailing }}
           value={text}
           disabled={disabled}
-          placeholder={placeholder}
+          placeholder={placeholder ?? (compact ? label : undefined)}
+          aria-label={ariaLabel ?? (compact ? label : undefined)}
           aria-invalid={invalid || undefined}
           aria-describedby={cx(describedBy, hasMessage && msgId) || undefined}
           onChange={(e: ChangeEvent<HTMLInputElement>) => {
@@ -162,9 +179,11 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
             {icon}
           </span>
         ) : null}
-        <label ref={labelEl} htmlFor={id} className="mochi-field__label" style={{ left: icon ? 50 : 22, transform: initial || undefined }}>
-          {label}
-        </label>
+        {compact ? null : (
+          <label ref={labelEl} htmlFor={id} className="mochi-field__label" style={{ left, transform: initial || undefined }}>
+            {label}
+          </label>
+        )}
         <span className="mochi-field__ring" aria-hidden="true" />
         <span className="mochi-field__trail" style={{ right: password ? 48 : 16 }} aria-hidden="true">
           <Swap id={valid ? "ok" : "none"}>{valid ? <CheckMark size={20} strokeWidth={2.2} /> : <span />}</Swap>

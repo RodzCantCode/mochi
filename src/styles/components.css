@@ -130,12 +130,11 @@ button.mochi-morph[aria-disabled="true"] { cursor: default; }
 
 /* su alto (y el ancho del círculo de solo icono) ya desde el HTML del servidor: antes de que cargue
    JavaScript, o si nunca carga (un enlace en una página estática), mide lo mismo */
-.mochi-button { height: 44px; }
-.mochi-button[data-size="sm"] { height: 36px; }
-.mochi-button[data-size="lg"] { height: 56px; }
-.mochi-button[data-icon-only] { width: 44px; }
-.mochi-button[data-icon-only][data-size="sm"] { width: 36px; }
-.mochi-button[data-icon-only][data-size="lg"] { width: 56px; }
+.mochi-button { --_h: var(--mochi-button-height-md, 44px); height: var(--_h); }
+.mochi-button[data-size="sm"] { --_h: var(--mochi-button-height-sm, 36px); }
+.mochi-button[data-size="lg"] { --_h: var(--mochi-button-height-lg, 56px); }
+.mochi-button[data-icon-only] { width: var(--_h); }
+.mochi-button:is([data-status="loading"], [data-status="success"]):not([data-measured]) { width: var(--_h); }
 /* sin JavaScript (un LinkButton en una página estática de Astro) no hay muelles: la pulsación se
    imita con CSS, con las mismas curvas (`press` al hundirse, `snappy` al volver). Con JavaScript
    la forma ya está medida y manda el muelle */
@@ -397,7 +396,7 @@ button.mochi-morph[aria-disabled="true"] { cursor: default; }
   --mochi-seg-radius: min(9999px, var(--mochi-nested-radius, 9999px));
   position: relative;
   display: flex;
-  height: 44px;
+  height: var(--mochi-segment-height-md, 44px);
   padding: 4px;
   border-radius: var(--mochi-seg-radius);
   background: var(--mochi-solid);
@@ -406,7 +405,7 @@ button.mochi-morph[aria-disabled="true"] { cursor: default; }
   letter-spacing: -0.01em;
 }
 .mochi-seg[data-size="sm"] {
-  height: 38px;
+  height: var(--mochi-segment-height-sm, 38px);
   font: var(--mochi-text-label);
 }
 .mochi-seg__tab {
@@ -640,6 +639,14 @@ button.mochi-morph[aria-disabled="true"] { cursor: default; }
 
 /* ---------------------------------------------------------------- campo de texto */
 
+/* el alto de un campo de una línea. Dentro van la etiqueta subida (16 px) y el texto (22), juntos y
+   centrados: de ahí salen todos los márgenes, y por eso no baja de 42. El de varias líneas crece
+   con su texto y guarda los de 56 */
+.mochi-field:not(.mochi-textarea),
+.mochi-select { --_h: max(42px, var(--mochi-field-height, 56px)); }
+.mochi-textarea { --_h: 56px; }
+.mochi-field[data-size="sm"] { --_h: var(--mochi-field-height-sm, 40px); }
+.mochi-field__line { height: var(--_h); }
 .mochi-field {
   width: 100%;
   min-width: 200px;
@@ -659,8 +666,8 @@ button.mochi-morph[aria-disabled="true"] { cursor: default; }
   width: 100%;
   height: 100%;
   margin: 0;
-  padding-top: 25px;
-  padding-bottom: 9px;
+  padding-top: calc(var(--_h) / 2 - 3px);
+  padding-bottom: calc((var(--_h) - 38px) / 2);
   border: 0;
   border-radius: inherit;
   outline: 0;
@@ -672,7 +679,12 @@ button.mochi-morph[aria-disabled="true"] { cursor: default; }
   -webkit-tap-highlight-color: transparent;
 }
 .mochi-field__input::placeholder { color: var(--mochi-on-surface-muted); opacity: 0; transition: opacity 120ms linear; }
-.mochi-field[data-focused] .mochi-field__input::placeholder { opacity: 1; }
+.mochi-field:is([data-focused], [data-size="sm"]) .mochi-field__input::placeholder { opacity: 1; }
+/* compacto: sin etiqueta dentro, el texto va centrado */
+.mochi-field[data-size="sm"] .mochi-field__input { padding-block: 0; font: var(--mochi-text-body); }
+.mochi-field[data-size="sm"] .mochi-field__icon { left: 14px; }
+/* con el dedo, 16 px: con menos, el iPhone amplía la página al tocar el campo */
+@media (pointer: coarse) { .mochi-field[data-size="sm"] .mochi-field__input { font-size: 16px; } }
 .mochi-field__input::-ms-reveal { display: none; }
 /* autorrelleno: sin el fondo amarillo del navegador, y la animación avisa al componente */
 .mochi-field__input:-webkit-autofill {
@@ -686,7 +698,7 @@ button.mochi-morph[aria-disabled="true"] { cursor: default; }
 @keyframes mochi-autofill-out { from { opacity: 1; } to { opacity: 1; } }
 .mochi-field__label {
   position: absolute;
-  top: 17px;
+  top: calc((var(--_h) - 22px) / 2);
   max-width: calc(100% - 44px);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -728,10 +740,12 @@ button.mochi-morph[aria-disabled="true"] { cursor: default; }
 }
 .mochi-field__reveal {
   position: absolute;
-  right: 8px;
-  top: 8px;
-  width: 40px;
-  height: 40px;
+  /* en un campo de menos de 40 px, tan alto como él */
+  --_reveal: min(40px, var(--_h));
+  right: calc((var(--_h) - var(--_reveal)) / 2);
+  top: calc((var(--_h) - var(--_reveal)) / 2);
+  width: var(--_reveal);
+  height: var(--_reveal);
   display: grid;
   place-items: center;
   margin: 0;
@@ -814,7 +828,7 @@ button.mochi-morph[aria-disabled="true"] { cursor: default; }
 .mochi-select__trigger {
   display: block;
   width: 100%;
-  height: 56px;
+  height: var(--_h);
   margin: 0;
   padding: 0;
   border: 0;
@@ -837,7 +851,7 @@ button.mochi-morph[aria-disabled="true"] { cursor: default; }
   position: absolute;
   left: 22px;
   right: 48px;
-  top: 25px;
+  top: calc(var(--_h) / 2 - 3px);
   height: 22px;
   display: flex;
   align-items: center;
@@ -856,6 +870,7 @@ button.mochi-morph[aria-disabled="true"] { cursor: default; }
   color: var(--mochi-on-surface-muted);
   pointer-events: none;
 }
+.mochi-select__pill { height: var(--mochi-select-height-sm, 40px); }
 .mochi-select__pilltext { display: inline-flex; align-items: center; gap: var(--mochi-space-2); font: var(--mochi-text-body); }
 .mochi-select__pilltext svg { color: var(--mochi-on-surface-muted); }
 .mochi-select[data-disabled] .mochi-field__box,

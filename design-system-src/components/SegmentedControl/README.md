@@ -11,7 +11,7 @@ Para cambiar entre 2 y 5 vistas o rangos del mismo contenido (Day / Week / Month
 - `options`: `[{ value, label, controls?, disabled? }]`; `controls` es el id del panel que muestra la pestaña.
 - `value` + `onValueChange`, o `defaultValue`. Sin ninguno, la elegida es la primera opción que no esté desactivada.
 - `aria-label` (o `aria-labelledby`) que diga qué se elige.
-- `size`: `"md"` (44 px) o `"sm"` (38 px).
+- `size`: `"md"` (44 px) o `"sm"` (38 px), ajustables por proyecto (README, «Altos de botones y campos»).
 
 ## Reglas
 
