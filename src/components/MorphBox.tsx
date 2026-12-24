@@ -156,6 +156,9 @@ export const MorphBox = forwardRef<HTMLElement, MorphBoxProps>(function MorphBox
   // tono pintado debajo; mientras difiere de `tone`, la copia del tono nuevo está creciendo
   const [baseTone, setBaseTone] = useState<Tone>(tone);
   const revealing = baseTone !== tone;
+  // si vuelve atrás antes de llenarla, la copia se recoge con el tono que llevaba
+  const copyTone = useRef<Tone>(tone);
+  if (revealing) copyTone.current = tone;
   const [pressed, setPressed] = useState(false);
   // el ancho o el alto fijados van ya en el primer pintado (también en el HTML del servidor);
   // luego los escriben los muelles. Sin esto, hasta medirse saldría con el alto de su texto (y
@@ -217,7 +220,7 @@ export const MorphBox = forwardRef<HTMLElement, MorphBoxProps>(function MorphBox
       }
       const rv = reveal.current;
       if (rv) {
-        if (revealing && v.p > 0.001) {
+        if (v.p > 0.001) {
           const p = Math.min(v.p, 1.06);
           rv.style.display = "block";
           rv.style.width = `${w * p}px`;
@@ -323,7 +326,7 @@ export const MorphBox = forwardRef<HTMLElement, MorphBoxProps>(function MorphBox
       }}
       {...rest}
     >
-      <span ref={reveal} className="mochi-morph__reveal" data-tone={tone} aria-hidden="true" />
+      <span ref={reveal} className="mochi-morph__reveal" data-tone={copyTone.current} data-undone={revealing ? undefined : ""} aria-hidden="true" />
       <span ref={setContentEl} className="mochi-morph__content" style={{ padding }}>
         <Swapper contentKey={contentKey} tone={tone}>
           {children}

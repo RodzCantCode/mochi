@@ -780,6 +780,133 @@ button.mochi-morph[aria-disabled="true"] { cursor: default; }
 .mochi-field__msgtext[data-kind="error"] { color: var(--mochi-danger-strong); }
 .mochi-field__msgtext svg { flex: none; color: var(--mochi-danger); }
 
+/* ---------------------------------------------------------------- buscador */
+
+/* Los muelles escriben en la raíz cuánto lleva cada cosa (`--mochi-search-*`). Aquí se decide si se
+   les hace caso: cerrado en su lupa, sí; siendo un campo normal, todo vale lo de reposo. Por eso
+   cambiar con el ancho de la pantalla es solo cambiar las variables de la raíz. En las de
+   `visibility`, `initial` la deja sin valor y se hereda: con `visible` se vería dentro de algo oculto. */
+.mochi-search {
+  display: contents;
+  --_s-lens: var(--mochi-button-height-md, 44px);
+  --_s-cross: hidden;
+  --_s-grow: 1;
+  --_s-aside: 1;
+  --_s-text: 1;
+  --_s-clear: var(--mochi-search-clear);
+  --_s-position: relative;
+  --_s-width: auto;
+  --_s-height: var(--mochi-field-height-sm, 40px);
+  --_s-field-seen: initial;
+  --_s-aside-seen: initial;
+  --_s-clear-seen: var(--_s-cross);
+  --_s-lens-display: none;
+  --_s-aside-flex: none;
+}
+.mochi-search[data-clear] { --_s-cross: initial; }
+.mochi-search[data-collapse] {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+  --_s-grow: var(--mochi-search-grow);
+  --_s-aside: var(--mochi-search-aside);
+  --_s-text: var(--mochi-search-text);
+  --_s-clear: var(--mochi-search-text);
+  --_s-position: absolute;
+  --_s-width: calc(var(--_s-lens) + (100% - var(--_s-lens)) * var(--mochi-search-grow));
+  --_s-height: var(--_s-lens);
+  --_s-field-seen: hidden;
+  --_s-aside-seen: hidden;
+  --_s-clear-seen: var(--_s-field-seen);
+  --_s-lens-display: block;
+  /* el de la lupa, que dentro de una ventana no es redonda */
+  --_s-radius: min(9999px, var(--mochi-nested-radius, 9999px));
+  --_s-aside-flex: 1;
+}
+.mochi-search[data-collapse][data-field] { --_s-field-seen: initial; }
+.mochi-search[data-collapse][data-aside] { --_s-aside-seen: initial; }
+/* desde su ancho, lo mismo que sin `collapse` (tres veces: una regla no puede abarcar varias @media) */
+@media (min-width: 640px) { .mochi-search.mochi-search[data-collapse="sm"] { display: contents; --_s-grow: 1; --_s-aside: 1; --_s-text: 1; --_s-clear: var(--mochi-search-clear); --_s-position: relative; --_s-width: auto; --_s-height: var(--mochi-field-height-sm, 40px); --_s-field-seen: initial; --_s-aside-seen: initial; --_s-clear-seen: var(--_s-cross); --_s-lens-display: none; --_s-radius: 9999px; --_s-aside-flex: none; } }
+@media (min-width: 768px) { .mochi-search.mochi-search[data-collapse="md"] { display: contents; --_s-grow: 1; --_s-aside: 1; --_s-text: 1; --_s-clear: var(--mochi-search-clear); --_s-position: relative; --_s-width: auto; --_s-height: var(--mochi-field-height-sm, 40px); --_s-field-seen: initial; --_s-aside-seen: initial; --_s-clear-seen: var(--_s-cross); --_s-lens-display: none; --_s-radius: 9999px; --_s-aside-flex: none; } }
+@media (min-width: 1024px) { .mochi-search.mochi-search[data-collapse="lg"] { display: contents; --_s-grow: 1; --_s-aside: 1; --_s-text: 1; --_s-clear: var(--mochi-search-clear); --_s-position: relative; --_s-width: auto; --_s-height: var(--mochi-field-height-sm, 40px); --_s-field-seen: initial; --_s-aside-seen: initial; --_s-clear-seen: var(--_s-cross); --_s-lens-display: none; --_s-radius: 9999px; --_s-aside-flex: none; } }
+/* lo que reparte el ancho, sin peso (:where): una clase del proyecto lo cambia aunque sus estilos se
+   carguen antes que estos */
+:where(.mochi-search__aside) { flex: var(--_s-aside-flex); min-width: 0; }
+:where(.mochi-search__field) { width: var(--_s-width); min-width: 0; }
+:where(.mochi-search[data-collapse] > .mochi-search__field) { flex: 1; }
+.mochi-search__aside {
+  visibility: var(--_s-aside-seen);
+  opacity: var(--_s-aside);
+}
+.mochi-search__lens { display: var(--_s-lens-display); flex: none; }
+.mochi-search__lens[data-open] { visibility: hidden; }
+.mochi-search__field {
+  position: var(--_s-position);
+  right: 0;
+  visibility: var(--_s-field-seen);
+  --mochi-field-height-sm: var(--_s-height);
+}
+.mochi-search[data-collapse] > .mochi-search__field > .mochi-field { min-width: 0; }
+/* lo escrito no cabe en el ancho de la lupa y ensancharía la página; `clip` y no `hidden`, que se
+   desplazaría al enfocarlo. En la caja, para no cortar su sombra */
+.mochi-search[data-collapse] > .mochi-search__field .mochi-field__box { overflow: clip; border-radius: var(--_s-radius); }
+/* el icono es el de la lupa y viaja con el borde: cerrado, en su mismo sitio y color */
+.mochi-search__field .mochi-field[data-size="sm"] .mochi-field__icon {
+  --_closed: calc((var(--_s-lens) - 18px) / 2);
+  left: calc(var(--_closed) + (14px - var(--_closed)) * var(--_s-grow));
+  color: color-mix(in srgb, var(--mochi-on-surface-muted) clamp(0%, var(--_s-grow) * 100%, 100%), var(--mochi-on-surface));
+}
+.mochi-search__field .mochi-field__input {
+  /* sitio para el aspa; el campo escribe su margen en línea */
+  padding-right: 44px !important;
+  opacity: var(--_s-text);
+}
+.mochi-search__field .mochi-field__input::-webkit-search-cancel-button { appearance: none; -webkit-appearance: none; }
+.mochi-search__clear {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 44px;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 9999px;
+  outline: 0;
+  background: transparent;
+  color: var(--mochi-on-surface-muted);
+  cursor: pointer;
+  visibility: var(--_s-clear-seen);
+  opacity: var(--_s-clear);
+  transition: color 120ms linear;
+  -webkit-tap-highlight-color: transparent;
+}
+@media (hover: hover) { .mochi-search__clear:hover { color: var(--mochi-on-surface); } }
+.mochi-search__clear:focus-visible { outline: 2px solid var(--mochi-focus-ring); outline-offset: -2px; }
+/* solo mientras se mueve: en reposo, un filtro o una escala encerrarían lo fijo que hubiera dentro.
+   En su propia capa, o Safari deja el aspa cortada mientras se enfoca */
+.mochi-search[data-moving] > .mochi-search__aside {
+  filter: blur(calc((1 - var(--_s-aside)) * 12px));
+  transform: scale(calc(0.94 + 0.06 * var(--_s-aside)));
+  will-change: filter, opacity, transform;
+}
+.mochi-search[data-moving] > .mochi-search__field .mochi-field__input {
+  filter: blur(calc((1 - var(--_s-text)) * 12px));
+  transform: scale(calc(0.94 + 0.06 * var(--_s-text)));
+  will-change: filter, opacity, transform;
+}
+.mochi-search[data-moving] > .mochi-search__field > .mochi-search__clear {
+  filter: blur(calc((1 - var(--_s-clear)) * 12px));
+  transform: scale(calc(0.94 + 0.06 * var(--_s-clear)));
+  will-change: filter, opacity, transform;
+}
+
 /* ---------------------------------------------------------------- campo de varias líneas */
 
 /* el texto empieza bajo la etiqueta subida (lo que se desplaza no pasa por debajo de ella) y la

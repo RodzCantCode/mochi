@@ -23,6 +23,8 @@ const cases = {
   MorphBox: h(M.MorphBox, { contentKey: "x" }, "Hello"),
   TextField: h(M.TextField, { label: "Email", defaultValue: "a@b.co", error: "Wrong", valid: false }),
   "TextField compacto": h(M.TextField, { size: "sm", label: "Search", type: "search" }),
+  SearchField: h(M.SearchField, { label: "Search" }),
+  "SearchField lupa": h(M.SearchField, { label: "Search", collapse: "md" }, h("p", null, "aside")),
   "TextField contraseña": h(M.TextField, { label: "Password", type: "password", description: "8+" }),
   Dialog: h(M.Dialog, { open: true, onOpenChange() {}, title: "Delete?", actions: h(M.Button, null, "OK") }),
   Menu: h(M.Menu, { items: [{ id: "a", label: "A", onSelect() {} }, { type: "separator" }] }, h(M.Button, { iconOnly: true, "aria-label": "More" }, h(M.MoreIcon))),
@@ -351,4 +353,17 @@ test("SSR: BottomNav es una navegación con nombre, enlaces de verdad y la actua
   assert.match(html, /data-placement="fixed"/);
   // sin opción actual, ninguna marcada
   assert.doesNotMatch(renderToString(h(M.BottomNav, { "aria-label": "Main", current: null, items: [{ href: "/a", label: "A", icon: null }] })), /aria-current/);
+});
+
+test("SSR: SearchField sale ya cerrado en su lupa, o abierto si trae texto", () => {
+  const shut = renderToString(h(M.SearchField, { label: "Search", collapse: true }, "aside"));
+  assert.match(shut, /data-collapse="always"/);
+  assert.match(shut, /data-aside=""/);
+  assert.doesNotMatch(shut, /data-field=""/);
+  assert.match(shut, /--mochi-search-grow:0\.0000/);
+  const open = renderToString(h(M.SearchField, { label: "Search", collapse: true, defaultValue: "ada" }, "aside"));
+  assert.match(open, /data-field=""/);
+  assert.doesNotMatch(open, /data-aside=""/);
+  // sin lupa: ni botón ni lo de al lado
+  assert.doesNotMatch(renderToString(h(M.SearchField, { label: "Search" })), /mochi-search__(lens|aside)/);
 });

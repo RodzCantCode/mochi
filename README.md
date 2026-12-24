@@ -17,6 +17,7 @@ Funciona en **Next.js** y **Astro** (como isla de React). Solo depende de React 
 | `Slider` | Manipulación directa; al pasarte del límite se estira y al soltar vuelve con su velocidad. |
 | `Select` | El campo se transforma en la lista de opciones; teclado de `<select>`. En pantallas táctiles abre el selector nativo del sistema. |
 | `TextField` | La etiqueta sube al escribir; anillo de foco y de error, mensaje que entra con desenfoque, check de «correcto» y botón para ver la contraseña. |
+| `SearchField` | El buscador: el campo compacto con su lupa y un aspa para vaciarlo. Con `collapse`, donde falta sitio es solo la lupa: al tocarla, el campo crece desde ella hasta llenar la fila y lo que hubiera a su lado se aparta. |
 | `TextArea` | El campo de texto de varias líneas, con la misma etiqueta, anillo y mensaje: crece con el texto, con un muelle, hasta un máximo de líneas y luego se desplaza por dentro. |
 | `MediaPlayer` | Island compacta que se abre en reproductor: play/pausa que se transforma y barra arrastrable (`Scrubber`). |
 | `ChartCard`, `LineChart` | La línea se dibuja sola; tooltip con puntero o flechas; la cifra cuenta hasta su valor. |
@@ -43,7 +44,7 @@ Todos se manejan con teclado y lector de pantalla, y respetan «reducir movimien
 Se instala desde GitHub, fijando una versión (una etiqueta del repositorio). Así el proyecto no cambia aunque Mochi siga avanzando, y se pasa a otra versión cuando se decide:
 
 ```bash
-npm install github:RodzCantCode/mochi#v0.7.0
+npm install github:RodzCantCode/mochi#v0.8.0
 ```
 
 Al instalarse, npm lo compila solo. Probado en un proyecto vacío con React 18.3 (el 2026-10-01 la 0.2.0, la 0.3.0 y la 0.3.1; el 2026-11-30 la 0.3.2; el 2026-12-01 la 0.4.0; el 2026-12-15 la 0.5.0): se instalan y los componentes se renderizan en el servidor. En un despliegue real también funciona: la web de Horizon Sport (https://www.horizonsport.co) usa `github:RodzCantCode/mochi#v0.3.0` y Vercel la instala y compila desde GitHub en cada despliegue desde el 2026-10-01.
@@ -197,6 +198,8 @@ En pantallas táctiles, deja los botones en 44 px: es lo que pide un dedo. Lo qu
 
 `mochi-ui/motion` expone el motor: `Spring` (un valor que se puede redirigir a mitad de camino sin saltos de posición ni de velocidad), `useSprings` (anima valores escribiendo directamente en el DOM, sin volver a renderizar), `rubberBand` y los muelles con nombre (`springs.morph`, `springs.lead`…). Reglas de uso:
 
+- Una animación no se salta su arranque. Si la pantalla se congela al empezar (el teclado del iPhone, una pantalla pesada que se monta), los muelles esperan y siguen por donde iban: el parón no cuenta. Las transiciones de CSS sí lo cuentan: lo que se abre enfocando un campo va con `useSprings`, no con `transition`.
+- Un muelle movido a mano se lee con `now()`, el reloj de los muelles, nunca con `performance.now()`. La velocidad de un dedo, al revés: con el reloj de la pared.
 - La forma cambia con `morph`; lo pequeño (soltar, un punto que aparece) con `snappy`; hundirse al pulsar con `press`.
 - En lo que se desplaza (indicador, bolita), el borde que va delante usa `lead` y el de detrás `trail`: así se estira.
 - El contenido sale con `fadeOut` y entra 60 ms después con `fadeIn`, con desenfoque: nunca se solapan dos textos.

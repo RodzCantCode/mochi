@@ -7,6 +7,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useSprings, now } from "../motion/useSprings.js";
+import { wallNow } from "../motion/clock.js";
 import { releaseVelocity, rubberBand } from "../motion/spring.js";
 import { prefersReducedMotion } from "../motion/reducedMotion.js";
 import { springs, swap as SWAP } from "../tokens.js";
@@ -301,7 +302,7 @@ function Panel({
     if (!sheet || !dismissible || !open || e.button !== 0) return;
     if ((e.target as Element).closest("button, a, input, textarea, select, [contenteditable]")) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    drag.current = { id: e.pointerId, y0: e.clientY, lastY: e.clientY, lastT: now(), v: 0 };
+    drag.current = { id: e.pointerId, y0: e.clientY, lastY: e.clientY, lastT: wallNow(), v: 0 };
     dragging.current = true;
     dragOff.current = 0;
   };
@@ -309,10 +310,11 @@ function Panel({
     const d = drag.current;
     if (!d || d.id !== e.pointerId) return;
     const t = now();
-    const dt = Math.max(1e-3, t - d.lastT);
+    const wall = wallNow();
+    const dt = Math.max(1e-3, wall - d.lastT);
     d.v = 0.7 * ((e.clientY - d.lastY) / dt) + 0.3 * d.v;
     d.lastY = e.clientY;
-    d.lastT = t;
+    d.lastT = wall;
     const dy = e.clientY - d.y0;
     const off = dy >= 0 ? dy : rubberBand(dy, H);
     dragOff.current = off;
@@ -327,7 +329,7 @@ function Panel({
     const t = now();
     const y = handle.springs.y.value(t);
     const dy = y - to.y;
-    const v = releaseVelocity(d.v, t - d.lastT);
+    const v = releaseVelocity(d.v, wallNow() - d.lastT);
     handle.springs.y.setState(y, v, t);
     // vuelve con la velocidad que llevaba; si se cierra, React la redirige hacia abajo desde ahí
     if (prefersReducedMotion()) handle.springs.y.jump(to.y, t);

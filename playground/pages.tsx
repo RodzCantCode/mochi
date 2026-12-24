@@ -1,6 +1,6 @@
 // Páginas del sitio de pruebas: una por componente, con sus demos y lo que conviene probar.
 import type { ReactNode } from "react";
-import { MorphBox, SearchIcon, Swap, TextField } from "../src/index.js";
+import { MorphBox, SearchField, SearchIcon, Swap, TextField } from "../src/index.js";
 import { useState } from "react";
 import {
   BottomNavDemo,
@@ -47,6 +47,8 @@ import {
   PaletteDemo,
   PlayerDemo,
   SegmentedDemo,
+  RelabelDemo,
+  SearchDemo,
   SignUpDemo,
   SliderDemo,
   SwitchDemo,
@@ -115,6 +117,7 @@ export const PAGES: Page[] = [
     overview: () => <ButtonDemo />,
     sections: [
       { title: "Estados", hint: "Pulsa «Get started» o «Save»: cargan, terminan y vuelven.", render: () => <ButtonDemo /> },
+      { title: "Rótulo", hint: "Si cambia lo que dice, el texto se funde y el ancho lo sigue; una cifra cambia en su sitio.", render: () => <RelabelDemo /> },
       { title: "Enlaces", hint: "LinkButton lleva a otra página: la misma forma, pero es un enlace (se abre en otra pestaña, se sigue con Enter).", render: () => <LinkButtonDemo /> },
       { title: "A todo el ancho", hint: "fullWidth: los dos de arriba se reparten la fila. Pulsa «Save»: encoge a círculo sin mover nada y vuelve a ocupar el ancho. Prueba a estrechar la ventana.", render: () => <FullWidthDemo /> },
     ],
@@ -204,6 +207,28 @@ export const PAGES: Page[] = [
         render: () => (
           <div className="stage col form">
             <TextField size="sm" type="search" label="Search projects" placeholder="Search" icon={<SearchIcon size={18} />} />
+          </div>
+        ),
+      },
+    ],
+  },
+  {
+    id: "search-field",
+    name: "Search field",
+    group: "Controles",
+    isNew: true,
+    summary: "El buscador: un campo compacto con su lupa y un aspa para vaciarlo. Donde falta sitio es solo la lupa, y al tocarla el campo crece desde ella hasta llenar la fila mientras lo de al lado se aparta.",
+    imports: "SearchField",
+    overview: () => <SearchDemo />,
+    sections: [
+      { title: "Desde la lupa", hint: "Toca la lupa: el campo sale de ella y las pestañas se van. El aspa o Esc lo cierran.", render: () => <SearchDemo /> },
+      { title: "Según el ancho", hint: "collapse=\"md\": por debajo de 768 px es una lupa; desde ahí, un campo más de la fila.", render: () => <SearchDemo collapse="md" /> },
+      {
+        title: "Siempre abierto",
+        hint: "Sin collapse. El aspa sale al escribir.",
+        render: () => (
+          <div className="stage col form">
+            <SearchField label="Search help" />
           </div>
         ),
       },

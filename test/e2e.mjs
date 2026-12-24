@@ -3350,6 +3350,178 @@ try {
     await hs.close();
   }
 
+  // buscador: la lupa que se abre en campo, y que un parón de la pantalla no se coma el arranque
+  {
+    const sf = await open({ viewport: { width: 1280, height: 900 } });
+    await sf.goto(URL_ + "#/search-field");
+    await sleep(600);
+    const demo = sf.locator('[data-demo="search"]').first();
+    const lens = demo.getByRole("button", { name: "Search", exact: true });
+    const input = demo.locator('input[type="search"]');
+    const state = () => demo.evaluate(d => {
+      const f = d.querySelector(".mochi-search__field"), a = d.querySelector(".mochi-search__aside"), l = d.querySelector(".mochi-search__lens"), r = d.querySelector(".mochi-search");
+      const seen = e => getComputedStyle(e).visibility === "visible";
+      return { w: f.getBoundingClientRect().width, h: f.getBoundingClientRect().height, x: f.getBoundingClientRect().right - l.getBoundingClientRect().right, row: r.getBoundingClientRect().width, lens: l.getBoundingClientRect().width, field: seen(f), aside: seen(a), a: +getComputedStyle(a).opacity, moving: r.hasAttribute("data-moving") };
+    });
+    const s0 = await state();
+    check("buscador: cerrado mide lo que la lupa y está en su sitio", !s0.field && s0.aside && Math.abs(s0.w - s0.lens) < 0.5 && s0.h === 44 && Math.abs(s0.x) < 0.5, JSON.stringify(s0));
+    // se toca, sale un fotograma y la pantalla se congela, como cuando el iPhone saca el teclado
+    const hit = await demo.evaluate(d => new Promise(done => {
+      const w = () => d.querySelector(".mochi-search__field").getBoundingClientRect().width, row = d.querySelector(".mochi-search").getBoundingClientRect().width;
+      d.querySelector(".mochi-search__lens button").click();
+      const focused = document.activeElement?.tagName;
+      requestAnimationFrame(() => {
+        const t = performance.now();
+        while (performance.now() - t < 400);
+        requestAnimationFrame(() => requestAnimationFrame(() => done({ focused, w: w() / row, a: +getComputedStyle(d.querySelector(".mochi-search__aside")).opacity })));
+      });
+    }));
+    check("buscador: el foco llega dentro del mismo toque", hit.focused === "INPUT", hit.focused);
+    check("buscador: congelada la pantalla al abrirse, sigue por donde iba", hit.w < 0.6 && hit.a > 0.05, JSON.stringify(hit));
+    await sleep(900);
+    const s1 = await state();
+    check("buscador: abierto llena la fila y lo de al lado ya no está", s1.field && !s1.aside && Math.abs(s1.w - s1.row) < 0.5 && !s1.moving, JSON.stringify(s1));
+    await sf.keyboard.type("aurora");
+    check("buscador: filtra lo que se escribe", (await demo.innerText()).includes("Aurora") && !(await demo.innerText()).includes("Paper"));
+    await demo.getByRole("button", { name: "Clear search" }).click();
+    await sleep(900);
+    const s2 = await state();
+    check("buscador: el aspa lo vacía y vuelve a la lupa", !s2.field && s2.aside && s2.a === 1 && Math.abs(s2.w - s2.lens) < 0.5 && !s2.moving && (await input.inputValue()) === "", JSON.stringify(s2));
+    await focusClick(lens);
+    await sleep(100);
+    await sf.keyboard.press("Escape");
+    await sleep(700);
+    check("buscador: Esc lo cierra y el foco vuelve a la lupa", !(await state()).field && (await focusedName(sf)) === "Search", await focusedName(sf));
+    // con el teclado se llega al aspa sin que se cierre por el camino
+    await sf.keyboard.press("Enter");
+    await sleep(700);
+    await sf.keyboard.press(TAB);
+    check("buscador: el tabulador llega al aspa", (await focusedName(sf)) === "Close search" && (await state()).field, await focusedName(sf));
+    await sf.keyboard.press(TAB);
+    await sleep(700);
+    check("buscador: vacío, al salir se cierra", !(await state()).field);
+    // desde su ancho es un campo más, y el aspa solo sale al escribir
+    const wide = sf.locator('[data-demo="search-wide"]').first();
+    const wideState = () => wide.evaluate(d => {
+      const f = d.querySelector(".mochi-search__field"), x = getComputedStyle(d.querySelector(".mochi-search__clear"));
+      return { pos: getComputedStyle(f).position, h: f.getBoundingClientRect().height, lens: d.querySelector(".mochi-search__lens").getClientRects().length, aside: getComputedStyle(d.querySelector(".mochi-search__aside")).visibility, x: x.visibility, o: +x.opacity, icon: getComputedStyle(d.querySelector(".mochi-field__icon")).left };
+    });
+    const w0 = await wideState();
+    check("buscador: en ancho es un campo normal", w0.pos === "relative" && w0.h === 40 && w0.lens === 0 && w0.aside === "visible" && w0.x === "hidden" && w0.icon === "14px", JSON.stringify(w0));
+    await wide.locator("input").fill("au");
+    await sleep(500);
+    const w1 = await wideState();
+    check("buscador: en ancho, al escribir sale el aspa y lo de al lado sigue", w1.x === "visible" && w1.o === 1 && w1.aside === "visible", JSON.stringify(w1));
+    await wide.getByRole("button", { name: "Clear search" }).click();
+    check("buscador: en ancho, vaciarlo deja el foco en el campo", await wide.locator("input").evaluate(e => e === document.activeElement && e.value === ""));
+    await sf.screenshot({ path: `${OUT}/search.png` });
+    await sf.setViewportSize({ width: 700, height: 900 });
+    await sleep(700);
+    check("buscador: al estrechar pasa a lupa", (await wideState()).lens === 1);
+    await sf.close();
+  }
+
+  // cambios que se arrepienten a medias
+  {
+    const cp = await open({ viewport: { width: 1280, height: 900 } });
+    await cp.goto(URL_ + "#/toggle-group");
+    await sleep(600);
+    const back = await cp.evaluate(() => new Promise(done => {
+      const b = document.querySelector("main .mochi-toggle"), r = b.querySelector(".mochi-morph__reveal") ?? b.closest(".mochi-morph").querySelector(".mochi-morph__reveal");
+      const w = () => (r.style.display === "none" ? 0 : r.getBoundingClientRect().width), out = [];
+      let n = 0, peak = 0, undone = false;
+      b.click();
+      const tick = () => {
+        if (!undone && w() > 12) { peak = w(); undone = true; b.click(); }
+        else if (undone) out.push(w());
+        if (++n < 90) requestAnimationFrame(tick);
+        else done({ peak, out: out.slice(0, 6), end: out.at(-1) });
+      };
+      requestAnimationFrame(tick);
+    }));
+    check("tono: si vuelve atrás a medias, la copia se recoge en vez de desaparecer", back.peak > 12 && back.out[0] > 0 && back.out[1] > 0 && back.end === 0, JSON.stringify(back));
+    // las pestañas cambian de tamaño con el indicador en camino (su etiqueta lleva una cuenta)
+    await cp.goto(URL_ + "#/segmented");
+    await sleep(600);
+    const trip = await cp.evaluate(() => new Promise(done => {
+      const seg = document.querySelector("main .mochi-seg"), ind = seg.querySelector(".mochi-seg__indicator"), tabs = [...seg.querySelectorAll('[role="tab"]')];
+      const right = () => ind.getBoundingClientRect().right, start = right(), out = [];
+      tabs.at(-1).click();
+      let n = 0, cut = -1;
+      const tick = () => {
+        out.push(right());
+        if (cut < 0 && out.at(-1) > start + 4) { cut = out.length - 1; seg.style.width = `${seg.offsetWidth - 24}px`; }
+        if (++n < 90) requestAnimationFrame(tick);
+        else done({ start, at: out[cut], next: out.slice(cut + 1, cut + 3), end: out.at(-1), tab: tabs.at(-1).getBoundingClientRect().right });
+      };
+      requestAnimationFrame(tick);
+    }));
+    check("pestañas: si cambian de tamaño a medio viaje, el indicador no salta", trip.next.every(x => x < trip.end - 8) && Math.abs(trip.end - trip.tab) < 1.5, JSON.stringify(trip));
+    // el rótulo de un botón
+    await cp.goto(URL_ + "#/button");
+    await sleep(600);
+    const layers = () => cp.locator('[data-demo="relabel"] .mochi-button').evaluateAll(bs => bs.map(b => b.querySelectorAll(".mochi-swap__layer").length));
+    const relabel = cp.locator('[data-demo="relabel"] .mochi-button').first();
+    await relabel.click();
+    const fading = await layers();
+    await sleep(900);
+    check("botón: si cambia lo que dice, el texto viejo se funde", fading[0] === 2 && (await layers())[0] === 1 && (await relabel.innerText()).includes("Following"), JSON.stringify(fading));
+    await cp.locator('[data-demo="relabel"] .mochi-button').nth(1).click();
+    check("botón: una cuenta cambia en su sitio", (await layers())[1] === 1);
+    // el buscador, en sitios raros
+    await cp.goto(URL_ + "#/_cases/searches");
+    await sleep(600);
+    const seen = await cp.locator("#hidden").evaluate(d => [...d.querySelectorAll("input, button, .mochi-search__aside")].filter(e => getComputedStyle(e).visibility === "visible").length);
+    check("buscador: dentro de algo escondido no se ve ni se enfoca", seen === 0, `${seen}`);
+    await focusClick(cp.locator("#open"));
+    await sleep(900);
+    const dlg = cp.locator('[role="dialog"]');
+    const radii = await dlg.evaluate(d => [d.querySelector(".mochi-search__lens button"), d.querySelector(".mochi-search__field .mochi-field__box")].map(e => { const r = e.getBoundingClientRect(); return Math.min(parseFloat(getComputedStyle(e).borderTopLeftRadius), r.height / 2); }));
+    check("buscador: en una ventana, el campo cerrado tiene las esquinas de la lupa", Math.abs(radii[0] - radii[1]) < 0.5, JSON.stringify(radii));
+    await focusClick(dlg.getByRole("button", { name: "Search", exact: true }));
+    await cp.keyboard.type("hola");
+    await cp.keyboard.press(TAB);
+    await cp.keyboard.press("Escape");
+    await sleep(700);
+    check("buscador: Esc desde el aspa lo cierra a él y no a la ventana", (await dlg.count()) === 1 && (await dlg.locator('input[aria-label="In dialog"]').inputValue()) === "" && (await focusedName(cp)) === "Search", await focusedName(cp));
+    await dlg.locator('input[aria-label="Plain"]').fill("hola");
+    await cp.keyboard.press("Escape");
+    await sleep(300);
+    check("buscador: sin lupa, Esc lo vacía", (await dlg.count()) === 1 && (await dlg.locator('input[aria-label="Plain"]').inputValue()) === "");
+    await cp.keyboard.press("Escape");
+    await sleep(900);
+    check("buscador: vacío, Esc cierra la ventana", (await dlg.count()) === 0);
+    // el panel sale del color que tiene el botón, no del que se quedó a medias
+    await cp.goto(URL_ + "#/_cases/undecided");
+    await sleep(600);
+    await cp.locator("#flip").click();
+    await sleep(1200);
+    const born = await cp.evaluate(() => new Promise(done => {
+      document.querySelector("#origin").focus();
+      document.querySelector("#origin").click();
+      const out = [];
+      const tick = () => {
+        const p = document.querySelector(".mochi-popover");
+        if (p) out.push([p, ...p.querySelectorAll("*")].map(e => e.style.background).filter(Boolean).join());
+        if (out.length < 5) requestAnimationFrame(tick);
+        else done(out);
+      };
+      requestAnimationFrame(tick);
+    }));
+    check("tono: tras arrepentirse, el panel sale del color del botón", born.every(b => !b.includes("rgb")), JSON.stringify(born));
+    await cp.keyboard.press("Escape");
+    await sleep(700);
+    await cp.locator('.mochi-field__input').first().focus();
+    const reads = [];
+    for (const c of "marinero") {
+      await cp.keyboard.type(c);
+      await sleep(140);
+      reads.push(await cp.locator("#echo .mochi-swap__layer:not([data-leaving])").evaluate(e => +getComputedStyle(e).opacity));
+    }
+    check("botón: un rótulo que repite lo que se escribe se lee", Math.min(...reads.slice(3)) > 0.9, JSON.stringify(reads));
+    await cp.close();
+  }
+
   check("sin errores en la consola", errors.length === 0, errors.join(" | "));
 } catch (e) {
   check("la prueba terminó sin excepciones", false, e.stack);

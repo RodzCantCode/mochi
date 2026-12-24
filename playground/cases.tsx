@@ -23,6 +23,7 @@ import {
   RadioGroup,
   ReorderList,
   Scrubber,
+  SearchField,
   SegmentedControl,
   Select,
   SkeletonSwap,
@@ -52,6 +53,42 @@ function Nested({ innerDismissible }: { innerDismissible: boolean }) {
           <Button id="b-1">b-1</Button> <Button id="b-2">b-2</Button>
         </Dialog>
       </Dialog>
+    </div>
+  );
+}
+
+/** El buscador dentro de una ventana y dentro de algo escondido. */
+function Searches() {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="stage col">
+      <Button id="open" onClick={() => setOpen(true)}>Open</Button>
+      <Dialog open={open} onOpenChange={setOpen} title="Pick one">
+        <SearchField collapse label="In dialog">
+          <TextField size="sm" label="Beside" />
+        </SearchField>
+        <SearchField label="Plain" />
+      </Dialog>
+      <div id="hidden" style={{ visibility: "hidden" }}>
+        <SearchField label="Hidden" defaultValue="abc" />
+        <SearchField collapse label="Hidden lens">beside</SearchField>
+      </div>
+    </div>
+  );
+}
+
+/** Un botón que cambia de tono, abre un panel y repite lo que se escribe. */
+function Undecided() {
+  const [on, setOn] = useState(false);
+  const [text, setText] = useState("");
+  return (
+    <div className="stage col">
+      <button id="flip" type="button" onClick={() => { setOn(true); setTimeout(() => setOn(false), 70); }}>flip</button>
+      <Popover label="Panel" content="Content">
+        <Button id="origin" variant={on ? "solid" : "surface"}>Open panel</Button>
+      </Popover>
+      <TextField label="Name" value={text} onValueChange={setText} />
+      <Button id="echo">{`Create “${text}”`}</Button>
     </div>
   );
 }
@@ -678,6 +715,8 @@ const CASES: Record<string, () => ReactNode> = {
   "tooltip-offset": () => <TooltipOffset />,
   nested: () => <Nested innerDismissible />,
   "nested-locked": () => <Nested innerDismissible={false} />,
+  searches: () => <Searches />,
+  undecided: () => <Undecided />,
   veto: () => <Veto />,
   "two-openers": () => <TwoOpeners />,
   autofocus: () => <AutoFocus />,

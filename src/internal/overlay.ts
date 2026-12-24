@@ -301,7 +301,9 @@ export function readOrigin(el: HTMLElement | null | undefined): Origin | null {
   const r = Math.min(parseFloat(cs.borderTopLeftRadius) || 0, b.height / 2, b.width / 2);
   // un botón de Mochi que está cambiando de tono: manda el tono al que va (el de su copia que crece)
   const toward = el.querySelector<HTMLElement>(":scope > .mochi-morph__reveal");
-  const bg = toward ? getComputedStyle(toward).backgroundColor : cs.backgroundColor;
+  // (recogiéndose tras arrepentirse lleva el tono abandonado: manda el del botón)
+  const growing = toward && !("undone" in toward.dataset);
+  const bg = growing ? getComputedStyle(toward).backgroundColor : cs.backgroundColor;
   const transparent = !bg || bg === "transparent" || /rgba\([^)]*,\s*0\)$/.test(bg);
   return { el, rect: { x: b.left, y: b.top, w: b.width, h: b.height, r }, background: transparent ? null : bg };
 }

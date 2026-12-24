@@ -24,7 +24,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { Spring, type SpringConfig } from "../motion/spring.js";
-import { now } from "../motion/useSprings.js";
+import { now, requestFrame } from "../motion/clock.js";
 import { prefersReducedMotion } from "../motion/reducedMotion.js";
 import { springs, swap as SWAP } from "../tokens.js";
 import { mergeRefs } from "../internal/refs.js";
@@ -107,7 +107,7 @@ function ensureShell() {
 }
 
 function kick() {
-  if (!raf) raf = requestAnimationFrame(tick);
+  if (!raf) raf = requestFrame(tick);
 }
 
 function tick() {

@@ -17,6 +17,25 @@ import {
 import { MorphBox } from "./MorphBox.js";
 import { cx } from "../internal/cx.js";
 
+// Identidad del rótulo: al cambiar de texto, el viejo se funde. Con otra cosa dentro no se sabe qué
+// dice, y no cambia. Dos excepciones cambian en su sitio: una cuenta que avanza («Borrar 3», «Borrar
+// 4») y lo que cambia sin parar (un rótulo que repite lo que se escribe), que no llegaría a leerse.
+const SETTLED = 600; // ms que un rótulo tiene que llevar puesto para fundirse
+function useWording(children: ReactNode): number {
+  const parts = Array.isArray(children) ? children : [children];
+  const text = parts.some(p => p !== null && typeof p === "object")
+    ? ""
+    : parts.filter(p => typeof p === "string" || typeof p === "number").join("").replace(/\d+/g, "#");
+  const last = useRef({ text, id: 0, at: -Infinity }).current;
+  if (text !== last.text) {
+    const t = Date.now();
+    if (t - last.at > SETTLED) last.id++;
+    last.text = text;
+    last.at = t;
+  }
+  return last.id;
+}
+
 export type ButtonStatus = "idle" | "loading" | "success";
 
 export interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"> {
@@ -70,6 +89,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
 ) {
   const { h, px } = SIZES[size];
   const busy = status !== "idle";
+  const wording = useWording(children);
   return (
     <>
       <MorphBox
@@ -78,7 +98,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
         type={type}
         tone={variant}
         radius="pill"
-        contentKey={status}
+        contentKey={busy ? status : `idle:${wording}`}
         height="css"
         width={busy || iconOnly ? "height" : undefined}
         padding={busy || iconOnly ? "0" : `0 ${px}px`}
@@ -144,13 +164,14 @@ export const LinkButton = forwardRef<HTMLAnchorElement, LinkButtonProps>(functio
   ref,
 ) {
   const { px } = SIZES[size];
+  const wording = useWording(children);
   return (
     <MorphBox
       ref={ref}
       as={as}
       tone={variant}
       radius="pill"
-      contentKey="idle"
+      contentKey={`idle:${wording}`}
       height="css"
       width={iconOnly ? "height" : undefined}
       padding={iconOnly ? "0" : `0 ${px}px`}

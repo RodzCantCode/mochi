@@ -9,6 +9,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useSprings, now } from "../motion/useSprings.js";
+import { wallNow } from "../motion/clock.js";
 import { releaseVelocity, rubberBand } from "../motion/spring.js";
 import { prefersReducedMotion } from "../motion/reducedMotion.js";
 import { springs, swap as SWAP } from "../tokens.js";
@@ -183,7 +184,7 @@ function Panel({
     // árbol de React aunque en la página estén fuera: arrastrar en ellas no mueve el panel
     if (!e.currentTarget.contains(e.target as Node)) return;
     if ((e.target as Element).closest("button, a, input, textarea, select, label, [contenteditable], [role='slider']")) return;
-    drag.current = { id: e.pointerId, x0: e.clientX, y0: e.clientY, lastX: e.clientX, lastT: now(), v: 0, on: false };
+    drag.current = { id: e.pointerId, x0: e.clientX, y0: e.clientY, lastX: e.clientX, lastT: wallNow(), v: 0, on: false };
   };
   const onMove = (e: PointerEvent<HTMLDivElement>) => {
     const d = drag.current;
@@ -204,11 +205,12 @@ function Panel({
       window.getSelection()?.removeAllRanges();
     }
     const t = now();
-    const dt = Math.max(1e-3, t - d.lastT);
+    const wall = wallNow();
+    const dt = Math.max(1e-3, wall - d.lastT);
     // velocidad hacia su borde, en px/s
     d.v = 0.7 * ((dir * (e.clientX - d.lastX)) / dt) + 0.3 * d.v;
     d.lastX = e.clientX;
-    d.lastT = t;
+    d.lastT = wall;
     const toward = dir * dx;
     const off = toward >= 0 ? toward : rubberBand(toward, W);
     dragOff.current = off;
@@ -224,7 +226,7 @@ function Panel({
     e.currentTarget.removeAttribute("data-dragging");
     const t = now();
     const off = handle.springs.d.value(t);
-    const v = releaseVelocity(d.v, t - d.lastT);
+    const v = releaseVelocity(d.v, wallNow() - d.lastT);
     handle.springs.d.setState(off, v, t);
     // vuelve con la velocidad que llevaba; si se cierra, React lo redirige hacia fuera desde ahí
     if (prefersReducedMotion()) handle.springs.d.jump(0, t);

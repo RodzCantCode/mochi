@@ -4,7 +4,7 @@ Campo de texto en píldora con la etiqueta dentro: sube y se encoge al enfocar o
 
 ## Cuándo usarlo
 
-Para cualquier dato de una línea: nombre, correo, contraseña, búsqueda. Para varias líneas (una nota, un comentario), `TextArea`.
+Para cualquier dato de una línea: nombre, correo, contraseña. Para buscar, `SearchField`. Para varias líneas (una nota, un comentario), `TextArea`.
 
 ## Qué pones tú
 
@@ -14,7 +14,7 @@ Para cualquier dato de una línea: nombre, correo, contraseña, búsqueda. Para 
 - `error`: el texto del error, que sustituye a la ayuda. Con `true` solo se marca el campo.
 - `valid`: dibuja un check de «correcto» a la derecha.
 - `icon`: un icono a la izquierda, p. ej. `<SearchIcon />`.
-- `size`: `"md"` (56 px, por defecto) o `"sm"` (40 px, para un buscador en una barra de herramientas: la etiqueta no se ve, solo nombra el campo, y el marcador de posición está siempre a la vista). Los altos se ajustan en cada proyecto: «Altos de botones y campos» del README.
+- `size`: `"md"` (56 px, por defecto) o `"sm"` (40 px, para una barra de herramientas: la etiqueta no se ve, solo nombra el campo, y el marcador de posición está siempre a la vista). Los altos se ajustan en cada proyecto: «Altos de botones y campos» del README.
 - Con `type="password"` aparece un botón para mostrar u ocultar lo escrito (`showPasswordLabel`, `hidePasswordLabel`).
 
 ## Reglas

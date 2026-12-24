@@ -7,6 +7,7 @@
 // (también desde fuera) se anima: cada fila parte de donde se veía.
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { useSprings, now, type SpringsHandle } from "../motion/useSprings.js";
+import { wallNow } from "../motion/clock.js";
 import { releaseVelocity, rubberBand } from "../motion/spring.js";
 import { prefersReducedMotion } from "../motion/reducedMotion.js";
 import { springs } from "../tokens.js";
@@ -207,13 +208,13 @@ export function ReorderList<T>({ items, getKey, getLabel, onReorder, renderItem,
     const d = pickUp(key, false);
     if (!d) return;
     const container = scrollParent(e.currentTarget);
-    pointer.current = { id: e.pointerId, y0: e.clientY, lastY: e.clientY, lastT: now(), v: 0, scroll0: scrollOf(container), container, raf: 0 };
+    pointer.current = { id: e.pointerId, y0: e.clientY, lastY: e.clientY, lastT: wallNow(), v: 0, scroll0: scrollOf(container), container, raf: 0 };
     pointer.current.raf = requestAnimationFrame(autoScroll);
   };
   const onHandlePointerMove = (e: PointerEvent<HTMLButtonElement>) => {
     const p = pointer.current;
     if (!p || p.id !== e.pointerId) return;
-    const t = now();
+    const t = wallNow();
     p.v = 0.7 * ((e.clientY - p.lastY) / Math.max(1e-3, t - p.lastT)) + 0.3 * p.v;
     p.lastY = e.clientY;
     p.lastT = t;
@@ -230,7 +231,7 @@ export function ReorderList<T>({ items, getKey, getLabel, onReorder, renderItem,
     if (row) {
       const t = now();
       const sp = row.springs.springs.y;
-      sp.setState(sp.value(t), releaseVelocity(p.v, t - p.lastT), t);
+      sp.setState(sp.value(t), releaseVelocity(p.v, wallNow() - p.lastT), t);
     }
     finish(d, commit);
   };

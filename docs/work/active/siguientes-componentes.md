@@ -1,6 +1,9 @@
 # Siguientes componentes de Mochi
 
-> **Actualizado:** 2026-12-22. La 0.7.0, pedida por `phsport-app` para aprovechar mejor la pantalla:
+> **Actualizado:** 2026-12-24. La 0.8.0, pedida por `phsport-app`: los muelles no cuentan el tiempo que la
+> pantalla ha estado congelada (el teclado del iPhone se comía el arranque de las animaciones),
+> `SearchField` (el buscador que sale de su lupa) y tres cambios que eran en seco. Aprobada por el
+> usuario. Antes (2026-12-22), la 0.7.0, pedida por `phsport-app` para aprovechar mejor la pantalla:
 > los altos de botones, campos, desplegables y controles segmentados se ajustan en cada proyecto con
 > variables CSS (sin tocarlas, miden lo de siempre), y `TextField` tiene un tamaño compacto
 > (`size="sm"`). Está en el README, «Altos de botones y campos».
@@ -399,6 +402,23 @@ interacción en verde y su ficha publicada en el sistema de diseño.
   - `Tooltip`: `offset`, la distancia en px entre el globo y lo que explica (8 si no se dice).
     La barra lateral de la app plegada necesita 20, para que el globo salga fuera de su placa.
   La sidebar sigue esperando el visto bueno del usuario a su diseño.
+- **0.8.0, pedida por `phsport-app` (2026-12-24):**
+  - El reloj de los muelles (`src/motion/clock.ts`). Al abrir un campo, el iPhone congela la pantalla
+    entre 100 y 500 ms; los muelles seguían contando, y el primer fotograma tras el parón ya iba por el
+    final. Ahora, con algo animándose, un fotograma de más de 45 ms cuenta como uno normal; varios seguidos
+    (un aparato lento) cuentan 45 ms cada uno, para no eternizarse. Se mide entre fotogramas y no entre
+    lecturas: al montar cien piezas, cada una lee el reloj y el parón salía partido en trozos cortos. Se descartó esperar un fotograma antes
+    de arrancar: el teclado puede llegar después del primero. La velocidad del dedo sigue con el reloj de
+    la pared (`wallNow`): si no, un arrastre con un parón saldría más rápido de lo que fue.
+  - `SearchField`. El movimiento lo escriben los muelles en variables de la raíz y el CSS decide, con
+    `@media`, si les hace caso: así pasa de lupa a campo con el ancho sin medir nada en JavaScript, y sale
+    bien del servidor. Lo que reparte el ancho va en `:where()`, para que las clases del proyecto ganen
+    aunque se carguen antes que `styles.css`.
+  - Ya no son en seco: el tono que vuelve atrás a medias (`MorphBox`), las pestañas que cambian de tamaño
+    con el indicador en camino y el rótulo de un botón, si es solo texto (sin contar las cifras, para que
+    una cuenta no parpadee, y sin fundir lo que cambia sin parar, que no llegaría a leerse).
+  - Siguen en seco, y no los pide nadie: la foto nueva de un `Avatar` (pasa por las iniciales), el texto de
+    un aviso con el mismo `id` y el de un `Tooltip` que ya se ve o cuyo botón desaparece.
 - **0.7.0, pedida por `phsport-app` (2026-12-22):** altos ajustables y `TextField` compacto. El alto
   ya no lo escribe JavaScript: lo pone el CSS y `MorphBox` lo mide (`height="css"`), así que también
   sigue a una regla `@media`. Se descartó cambiar los altos de fábrica: habría movido los demás

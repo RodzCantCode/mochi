@@ -10,6 +10,7 @@ export { RadioGroup, type RadioGroupProps, type RadioOption } from "./components
 export { SegmentedControl, type SegmentedControlProps, type SegmentedOption } from "./components/SegmentedControl.js";
 export { Slider, type SliderProps } from "./components/Slider.js";
 export { TextField, type TextFieldProps } from "./components/TextField.js";
+export { SearchField, type SearchFieldProps } from "./components/SearchField.js";
 export { TextArea, type TextAreaProps } from "./components/TextArea.js";
 export { Badge, type BadgeProps } from "./components/Badge.js";
 export { ToggleGroup, type ToggleGroupProps, type ToggleOption } from "./components/ToggleGroup.js";

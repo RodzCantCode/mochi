@@ -4,6 +4,7 @@
 // la velocidad que llevaba. Con el teclado, empujar contra el límite da un pequeño rebote.
 import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { useSprings, now } from "../motion/useSprings.js";
+import { wallNow } from "../motion/clock.js";
 import { rubberBand } from "../motion/spring.js";
 import { prefersReducedMotion } from "../motion/reducedMotion.js";
 import { springs } from "../tokens.js";
@@ -107,7 +108,7 @@ export function Slider({
     const rect = rootEl.getBoundingClientRect();
     rootEl.setPointerCapture(e.pointerId);
     const f0 = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
-    drag.current = { x: e.clientX, f: f0, w: rect.width, st: 0, samples: [[now(), 0]] };
+    drag.current = { x: e.clientX, f: f0, w: rect.width, st: 0, samples: [[wallNow(), 0]] };
     setDragging(true);
     setV(snap(min + f0 * span));
   };
@@ -119,7 +120,7 @@ export function Slider({
     const over = raw > 1 ? (raw - 1) * d.w : raw < 0 ? raw * d.w : 0;
     d.st = rubberBand(over, d.w * 0.33);
     const t = now();
-    d.samples.push([t, d.st]);
+    d.samples.push([wallNow(), d.st]);
     if (d.samples.length > 4) d.samples.shift();
     handle.springs.f.jump(ff, t);
     handle.springs.s.jump(d.st, t);
@@ -131,8 +132,9 @@ export function Slider({
     const d = drag.current;
     if (!d) return;
     const t = now();
-    const [t0, s0] = d.samples[0] ?? [t, d.st];
-    const vel = t - t0 > 0.004 ? (d.st - s0) / (t - t0) : 0;
+    const wall = wallNow();
+    const [t0, s0] = d.samples[0] ?? [wall, d.st];
+    const vel = wall - t0 > 0.004 ? (d.st - s0) / (wall - t0) : 0;
     handle.springs.s.setState(d.st, vel, t);
     drag.current = null;
     setDragging(false);

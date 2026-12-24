@@ -2,7 +2,7 @@
 // Pestañas con indicador líquido: el borde que va delante tira y el de detrás llega después.
 // Las etiquetas cambian de color exactamente por donde pasa el indicador (una copia recortada).
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { useSprings } from "../motion/useSprings.js";
+import { now, useSprings, type SpringsHandle } from "../motion/useSprings.js";
 import { springs } from "../tokens.js";
 import { useControllable } from "../internal/useControllable.js";
 import { useIsoLayoutEffect } from "../internal/useIsoLayoutEffect.js";
@@ -77,8 +77,16 @@ export function SegmentedControl({
   const everMeasured = useRef(false);
   const paintedIndex = useRef(index);
   const first = !!geo && !everMeasured.current;
-  const relayout = everMeasured.current && paintedIndex.current === index;
-  useSprings(
+  // si las medidas cambian con el indicador en camino (las etiquetas llevan una cuenta que cambia al
+  // elegir), no salta a su sitio: sigue el viaje hacia el nuevo
+  const moving = useRef<SpringsHandle<"l" | "r"> | null>(null);
+  const travelling = () => {
+    const s = moving.current?.springs;
+    const t = now();
+    return !!s && !(s.l.isSettled(t) && s.r.isSettled(t));
+  };
+  const relayout = everMeasured.current && paintedIndex.current === index && !travelling();
+  moving.current = useSprings(
     { l: cell[0], r: cell[1] },
     (key, from, to) => ((key === "r") === to > from ? springs.lead : springs.trail),
     v => {

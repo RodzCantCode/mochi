@@ -2,6 +2,7 @@
 // Anima varios valores con muelles y escribe cada fotograma directamente en el DOM
 // (a través de `onFrame`), sin volver a renderizar React en cada fotograma.
 import { useRef } from "react";
+import { cancelFrame, now, requestFrame } from "./clock.js";
 import { Spring, type SpringConfig } from "./spring.js";
 import { prefersReducedMotion } from "./reducedMotion.js";
 import { useIsoLayoutEffect } from "../internal/useIsoLayoutEffect.js";
@@ -15,8 +16,7 @@ export interface SpringPlan {
 /** Un muelle para todo, o uno por valor y cambio (p. ej. el borde que va delante y el que va detrás). */
 export type SpringConfigFor<K extends string> = SpringConfig | ((key: K, from: number, to: number) => SpringConfig | SpringPlan);
 
-/** Reloj de los muelles, en segundos. */
-export const now = (): number => (typeof performance !== "undefined" ? performance.now() : Date.now()) / 1000;
+export { now };
 
 export interface SpringsHandle<K extends string> {
   springs: { [P in K]: Spring };
@@ -75,11 +75,11 @@ export function useSprings<K extends string>(
         }
       }
       st.onFrame(out);
-      st.raf = settled ? 0 : requestAnimationFrame(tick);
+      st.raf = settled ? 0 : requestFrame(tick);
     };
     const kick = () => {
       if (typeof window === "undefined") return;
-      if (!st.raf) st.raf = requestAnimationFrame(tick);
+      if (!st.raf) st.raf = requestFrame(tick);
     };
     handleRef.current = { springs: st.springs, kick, read };
   }
@@ -119,7 +119,7 @@ export function useSprings<K extends string>(
     // al (re)montar sigue animando lo que quedara a medias (StrictMode desmonta y monta en desarrollo)
     handle.kick();
     return () => {
-      if (st.raf) cancelAnimationFrame(st.raf);
+      cancelFrame(st.raf);
       st.raf = 0;
     };
   }, []);

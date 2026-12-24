@@ -53,6 +53,7 @@ import {
   SegmentedControl,
   Slider,
   Switch,
+  SearchField,
   TextField,
   TrashIcon,
   VolumeIcon,
@@ -101,6 +102,18 @@ export function ButtonDemo() {
 }
 
 /** Botones que llevan a otra página: enlaces de verdad con la forma del botón. */
+/** Un rótulo que cambia sin cargar nada: el texto se funde; una cuenta avanza en su sitio. */
+export function RelabelDemo() {
+  const [on, setOn] = useState(false);
+  const [n, setN] = useState(1);
+  return (
+    <div className="stage row" data-demo="relabel">
+      <Button variant="surface" onClick={() => setOn(o => !o)}>{on ? "Following" : "Follow"}</Button>
+      <Button variant="surface" onClick={() => setN(v => v + 1)}>Add {n}</Button>
+    </div>
+  );
+}
+
 export function LinkButtonDemo() {
   return (
     <div className="stage">
@@ -296,6 +309,32 @@ export function ToastErrorDemo() {
 // Campo de texto
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+const PROJECTS = ["Night Drive", "Aurora", "Paper Planes", "Slow Motion"];
+/** Una lista con su buscador: la lupa crece sobre las pestañas y vuelve a ella. */
+export function SearchDemo({ collapse = true }: { collapse?: boolean | "md" }) {
+  const [query, setQuery] = useState("");
+  const [view, setView] = useState("active");
+  const found = PROJECTS.filter(p => p.toLowerCase().includes(query.trim().toLowerCase()));
+  return (
+    <div className="stage col form" data-demo={collapse === true ? "search" : "search-wide"}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <SearchField collapse={collapse} label="Search projects" placeholder="Search" value={query} onValueChange={setQuery}>
+          <SegmentedControl
+            aria-label="View"
+            value={view}
+            onValueChange={setView}
+            options={[
+              { value: "active", label: "Active" },
+              { value: "done", label: "Done" },
+            ]}
+          />
+        </SearchField>
+      </div>
+      <span style={{ font: "var(--mochi-text-body)", color: "var(--mochi-on-canvas-muted)" }}>{found.length ? found.join(", ") : "Nothing found"}</span>
+    </div>
+  );
+}
 
 /** Alta de cuenta: valida al salir de cada campo y al enviar. */
 export function SignUpDemo() {
