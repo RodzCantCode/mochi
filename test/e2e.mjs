@@ -79,7 +79,142 @@ const sampleFrames = (p, fn, ms) =>
     requestAnimationFrame(tick);
   }), [fn.toString(), ms]);
 
-try {
+// lo que mueve el sistema: solo esto, con E2E_ONLY=system
+const systemChecks = async (label, url) => {
+  const sy = await open({ viewport: { width: 390, height: 780 } });
+  await sy.goto(url + "#/_cases/toast");
+  await sleep(500);
+  await sy.evaluate(() => {
+    window.__sheet = () => document.querySelector(".mochi-dialog")?.getBoundingClientRect().top ?? null;
+    window.__on = sel => [...(document.querySelector(sel)?.getAnimations() ?? [])].flatMap(a => Object.keys(a.effect.getKeyframes()[0])).filter(k => ["transform", "opacity", "filter"].includes(k)).sort().join();
+    window.__freeze = ms => { const t = performance.now(); while (performance.now() - t < ms); };
+  });
+  const toggle = async id => { await sy.evaluate(i => document.getElementById(i).click(), id); };
+  const shut = async () => { await sy.keyboard.press("Escape"); await sleep(1100); };
+  // el movimiento es el del muelle `morph`, del borde de abajo a su sitio, y al acabar no queda nada
+  await toggle("open-sheet");
+  await sy.waitForFunction(() => window.__on(".mochi-dialog"));
+  const anims = await sy.evaluate(() => [window.__on(".mochi-dialog"), window.__on(".mochi-dialog-scrim")]);
+  const ys = (await sampleFrames(sy, () => window.__sheet(), 700)).filter(y => y !== null);
+  await sleep(400);
+  const rest = await sy.evaluate(() => [window.__sheet(), document.querySelector(".mochi-dialog").getAnimations().length]);
+  check(`${label}: la hoja y su fondo los mueve él, y al llegar no deja nada en marcha`, anims.join("|") === "transform|opacity" && ys.length > 10 && ys[0] > rest[0] + 100 && rest[1] === 0, JSON.stringify([anims, ys.length, ys[0], rest]));
+  await shut();
+  check(`${label}: la hoja cerrada se desmonta`, (await sy.locator(".mochi-dialog-root").count()) === 0);
+  // atascada nada más empezar, no se queda atrás: por el medio, y luego en su sitio
+  await toggle("open-sheet");
+  await sy.waitForFunction(() => window.__on(".mochi-dialog"));
+  const stuck = await sy.evaluate(async () => {
+    const top = window.__sheet();
+    const frame = () => new Promise(r => requestAnimationFrame(r));
+    await frame(); await frame();
+    const a = window.__sheet();
+    window.__freeze(200);
+    await frame(); await frame();
+    return [top, a, window.__sheet()];
+  });
+  await sleep(700);
+  check(`${label}: con la página atascada, la hoja sigue subiendo`, stuck[2] < stuck[1] - 100, JSON.stringify(stuck));
+  // cerrar y volver a abrir a medio camino: ni saltos ni hojas de más
+  const jumps = sampleFrames(sy, () => window.__sheet(), 1500);
+  await sy.keyboard.press("Escape");
+  await sleep(130);
+  await toggle("open-sheet");
+  await sleep(110);
+  await sy.keyboard.press("Escape");
+  await sleep(110);
+  await toggle("open-sheet");
+  const path = (await jumps).filter(y => y !== null);
+  const leap = Math.max(...path.slice(1).map((y, i) => Math.abs(y - path[i])));
+  const back = await sy.evaluate(() => [window.__sheet(), document.querySelectorAll(".mochi-dialog").length]);
+  check(`${label}: abrir y cerrar deprisa no da saltos`, leap < 60 && Math.abs(back[0] - rest[0]) < 1 && back[1] === 1, `salto máximo ${leap.toFixed(0)} px, acaba en ${back[0]}`);
+  // agarrarla mientras sube: manda el dedo, y al soltarla vuelve
+  await shut();
+  await toggle("open-sheet");
+  await sy.waitForFunction(y => (window.__sheet() ?? 1e4) < y + 60, rest[0]);
+  const h = await box(sy.locator(".mochi-dialog__grab"));
+  await sy.mouse.move(h.x + h.width / 2, h.y + 14);
+  await sy.mouse.down();
+  await sy.mouse.move(h.x + h.width / 2, h.y + 34, { steps: 4 });
+  await sleep(60);
+  const held = await sy.evaluate(() => [window.__sheet(), document.querySelector(".mochi-dialog").getAnimations().length]);
+  await sleep(120);
+  const still = await sy.evaluate(() => window.__sheet());
+  await sy.mouse.up();
+  await sleep(900);
+  check(`${label}: con el dedo encima manda el dedo, y al soltar vuelve a su sitio`, held[1] === 0 && Math.abs(still - held[0]) < 0.5 && still > rest[0] + 10 && Math.abs((await sy.evaluate(() => window.__sheet())) - rest[0]) < 0.5, JSON.stringify([held, still]));
+  await shut();
+  // panel lateral
+  await toggle("open-drawer");
+  await sy.waitForFunction(() => window.__on(".mochi-drawer"));
+  const dr = await sy.evaluate(() => [window.__on(".mochi-drawer"), window.__on(".mochi-drawer__content"), window.__on(".mochi-drawer-scrim")]);
+  await sleep(1200);
+  const end = await sy.evaluate(() => { const p = document.querySelector(".mochi-drawer"), c = document.querySelector(".mochi-drawer__content"); return [p.getAnimations().length, getComputedStyle(p).opacity, c.style.opacity, c.style.filter, Math.round(innerWidth - p.getBoundingClientRect().right)]; });
+  check(`${label}: el panel lateral entero, y en reposo sin filtros`, dr.join("|") === "transform|filter,opacity|opacity" && end.join() === "0,1,,,8", JSON.stringify([dr, end]));
+  await shut();
+  check(`${label}: el panel cerrado se desmonta`, (await sy.locator(".mochi-drawer-root").count()) === 0);
+  // la ventana que crece cambia de tamaño: entera en la página
+  await sy.locator("#open-center").focus();
+  await toggle("open-center");
+  await sleep(80);
+  const mid = await sy.evaluate(() => [".mochi-dialog", ".mochi-dialog__content", ".mochi-dialog-scrim"].map(q => window.__on(q)).join(""));
+  await sleep(900);
+  check(`${label}: lo que cambia de tamaño se queda en la página, entero`, mid === "" && (await sy.locator(".mochi-dialog").count()) === 1, mid);
+  await shut();
+  // el botón se hunde y vuelve
+  const btn = await box(sy.locator("#open-center"));
+  // Safari le quita el foco al pulsarlo con el ratón, y perder el foco lo suelta
+  await sy.evaluate(() => document.activeElement.blur());
+  await sy.mouse.move(btn.x + btn.width / 2, btn.y + btn.height / 2);
+  await sy.mouse.down();
+  await sleep(350);
+  const down = await scaleOf(sy.locator("#open-center"));
+  await sy.mouse.move(2, 2);
+  await sleep(600);
+  const up = await sy.locator("#open-center").evaluate(e => [e.style.transform, e.getAnimations().length]);
+  await sy.mouse.up();
+  check(`${label}: el botón se hunde al pulsarlo y vuelve sin dejar nada escrito`, Math.abs(down - 0.965) < 0.001 && up[0] === "" && up[1] === 0, JSON.stringify([down, up]));
+  await sy.context().close();
+
+  // se cierra a medio subir, su botón se va en el mismo cambio y la página se atasca: son dos cambios
+  // de destino en un fotograma, cada uno de unos valores (la hoja se quedaba en pantalla, sin poder cerrarla)
+  const lo = await open({ viewport: { width: 390, height: 780 } });
+  await lo.goto(url + "#/_cases/lost-origin");
+  await sleep(500);
+  await focusClick(lo.locator("#del-b"));
+  await sleep(150);
+  await lo.evaluate(() => new Promise(r => requestAnimationFrame(() => {
+    document.getElementById("confirm").click();
+    const t = performance.now();
+    while (performance.now() - t < 80);
+    r();
+  })));
+  await sleep(1200);
+  const left = await lo.evaluate(() => [document.querySelectorAll(".mochi-dialog-root").length, document.activeElement.id]);
+  check(`${label}: la hoja se va aunque su botón desaparezca y la página se atasque`, left.join() === "0,del-c", JSON.stringify(left));
+  await lo.context().close();
+
+  // con «reducir movimiento», nada: en su sitio al momento
+  const rm = await open({ viewport: { width: 390, height: 780 }, reducedMotion: "reduce" });
+  await rm.goto(url + "#/_cases/toast");
+  await sleep(500);
+  await rm.locator("#open-sheet").click();
+  await rm.waitForSelector(".mochi-dialog");
+  const calm = new Set((await sampleFrames(rm, () => Math.round(document.querySelector(".mochi-dialog").getBoundingClientRect().bottom), 300)).slice(2));
+  const none = await rm.evaluate(() => document.querySelector(".mochi-dialog").getAnimations().length);
+  await rm.keyboard.press("Escape");
+  await sleep(200);
+  check(`${label}: con «reducir movimiento» la hoja sale y se va al momento`, [...calm].join() === "772" && none === 0 && (await rm.locator(".mochi-dialog-root").count()) === 0, JSON.stringify([[...calm], none]));
+  await rm.context().close();
+};
+
+main: try {
+  if (process.env.E2E_ONLY === "system") {
+    await systemChecks("sistema", URL_);
+    await systemChecks("sistema, en desarrollo", DEV_URL);
+    check("sin errores en la consola", errors.length === 0, errors.join(" | "));
+    break main;
+  }
   const page = await open();
   await page.screenshot({ path: `${OUT}/light.png`, fullPage: true });
 
@@ -3521,6 +3656,10 @@ try {
     check("botón: un rótulo que repite lo que se escribe se lee", Math.min(...reads.slice(3)) > 0.9, JSON.stringify(reads));
     await cp.close();
   }
+
+  // --- lo que mueve el sistema (src/motion/system.ts), también en desarrollo (React monta dos veces)
+  await systemChecks("sistema", URL_);
+  await systemChecks("sistema, en desarrollo", DEV_URL);
 
   check("sin errores en la consola", errors.length === 0, errors.join(" | "));
 } catch (e) {

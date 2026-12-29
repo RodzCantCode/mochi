@@ -9,6 +9,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useSprings, now } from "../motion/useSprings.js";
+import type { SystemMotion } from "../motion/system.js";
 import { wallNow } from "../motion/clock.js";
 import { releaseVelocity, rubberBand } from "../motion/spring.js";
 import { prefersReducedMotion } from "../motion/reducedMotion.js";
@@ -118,28 +119,32 @@ function Panel({
     { d: open ? (dragging.current ? dragOff.current : 0) : out, o: open ? 1 : 0 },
     (key, from, to) => (key === "o" ? (to > from ? { config: springs.fadeIn, delay: SWAP.enterDelay } : springs.fadeOut) : springs.morph),
     v => paint(v),
-    { from: { d: out, o: 0 } },
+    // con el dedo encima manda él, y eso lo escribe la página
+    { from: { d: out, o: 0 }, system: { paint: look, ready: () => !dragging.current, done: gone } },
   );
 
-  function paint(v: { d: number; o: number }) {
-    const el = shape.current;
-    if (!el) return;
+  function look(v: { d: number; o: number }, rest: boolean): ReturnType<SystemMotion<"d" | "o">["paint"]> {
     const g = geo.current;
-    el.style.transform = `translate(${(g.x + g.dir * v.d).toFixed(2)}px, ${(g.viewTop + EDGE).toFixed(2)}px)`;
-    el.style.opacity = "1";
-    const c = content.current;
-    if (c) {
-      const u = clamp01(v.o);
-      c.style.opacity = u > 0.999 ? "" : u.toFixed(4);
-      const b = (1 - u) * 8;
-      c.style.filter = b > 0.05 ? `blur(${b.toFixed(2)}px)` : "";
-    }
-    if (scrim.current) scrim.current.style.opacity = clamp01(1 - v.d / g.out).toFixed(4);
-    if (!open && v.d >= g.out - 0.5 && v.o < 0.002) onGone();
+    const u = clamp01(v.o);
+    return [
+      [shape.current, { transform: `translate(${(g.x + g.dir * v.d).toFixed(2)}px, ${(g.viewTop + EDGE).toFixed(2)}px)`, ...(rest ? { opacity: "1" } : null) }],
+      [content.current, rest && u > 0.999 ? { opacity: "", filter: "" } : { opacity: u.toFixed(4), filter: `blur(${((1 - u) * 8).toFixed(2)}px)` }],
+      [scrim.current, { opacity: clamp01(1 - v.d / g.out).toFixed(4) }],
+    ];
+  }
+  function gone(v: { d: number; o: number }) {
+    return !open && v.d >= geo.current.out - 0.5 && v.o < 0.002;
+  }
+  function paint(v: { d: number; o: number }) {
+    if (!shape.current) return;
+    for (const [el, s] of look(v, true)) if (el) Object.assign((el as HTMLElement).style, s);
+    if (gone(v)) onGone();
   }
   // si cambia el tamaño de la pantalla (o sale el teclado), se recoloca sin animar
+  const placed = useRef(false);
   useIsoLayoutEffect(() => {
-    if (!dragging.current) paint(handle.read());
+    if (placed.current && !dragging.current) handle.repaint();
+    placed.current = true;
   }, [x, viewTop, H]);
 
   // foco: dentro al abrir, de vuelta al cerrar
@@ -198,6 +203,7 @@ function Panel({
         return;
       }
       d.on = true;
+      handle.take();
       dragging.current = true;
       dragOff.current = 0;
       e.currentTarget.setPointerCapture(e.pointerId);

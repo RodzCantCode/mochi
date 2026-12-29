@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useSprings } from "../motion/useSprings.js";
+import type { SystemStyle } from "../motion/system.js";
 import { springs, swap as SWAP } from "../tokens.js";
 import { cx } from "../internal/cx.js";
 import { isGone } from "../internal/overlay.js";
@@ -90,17 +91,25 @@ export function Toaster({ position = "bottom", offset = 24, label = "Notificatio
   useEffect(() => setClient(true), []);
 
   const wrap = useRef<HTMLDivElement>(null);
-  useSprings({ o: item ? 1 : 0 }, (_k, from, to) => (to > from ? springs.morph : springs.fadeOut), ({ o }) => {
-    const el = wrap.current;
-    if (!el) return;
+  const look = (o: number, rest: boolean): SystemStyle => {
     const u = Math.min(1, Math.max(0, o));
     const dir = position === "bottom" ? 1 : -1;
-    el.style.opacity = u.toFixed(4);
-    el.style.transform = `translateY(${((1 - u) * 16 * dir).toFixed(2)}px) scale(${(0.9 + 0.1 * u).toFixed(4)})`;
-    const b = (1 - u) * SWAP.blur;
-    el.style.filter = b > 0.05 ? `blur(${b.toFixed(2)}px)` : "";
-    if (!item && u <= 0.002) setShown(null);
-  }, { from: { o: 0 } });
+    return {
+      opacity: u.toFixed(4),
+      transform: `translateY(${((1 - u) * 16 * dir).toFixed(2)}px) scale(${(0.9 + 0.1 * u).toFixed(4)})`,
+      filter: rest && u > 0.995 ? "" : `blur(${((1 - u) * SWAP.blur).toFixed(2)}px)`,
+    };
+  };
+  useSprings(
+    { o: item ? 1 : 0 },
+    (_k, from, to) => (to > from ? springs.morph : springs.fadeOut),
+    ({ o }) => {
+      if (!wrap.current) return;
+      Object.assign(wrap.current.style, look(o, true));
+      if (!item && o <= 0.002) setShown(null);
+    },
+    { from: { o: 0 }, system: { paint: ({ o }, rest) => [[wrap.current, look(o, rest)]], done: ({ o }) => !item && o <= 0.002 } },
+  );
 
   // más de una línea: deja de ser una píldora (a media altura saldría un óvalo). Al irse, el contenido
   // anterior suelta su ref; manda el que ha entrado

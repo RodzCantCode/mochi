@@ -1,5 +1,5 @@
 // Genera, desde tokens/tokens.json y tokens/motion.json (la fuente única):
-//   src/styles/tokens.css  variables CSS --mochi-* con tema claro y oscuro, y curvas linear() de los muelles
+//   src/styles/tokens.css  variables CSS --mochi-* con tema claro y oscuro, y curvas de los muelles
 //   src/tokens.ts          los mismos valores para JavaScript (web hoy, móvil mañana)
 // No edites esos dos archivos a mano: cambia los JSON y ejecuta `npm run tokens`.
 import { readFileSync, writeFileSync } from "node:fs";
@@ -23,7 +23,7 @@ const family = (key, v) => {
   return nextVar ? v.replace(/^"Geist( Mono)?"/, m => `var(${nextVar}, ${m})`) : v;
 };
 
-// --- muelles → curvas CSS linear() ------------------------------------------------------
+// --- muelles → curvas CSS ----------------------------------------------------------------
 function step(t, { response, damping }) {
   const w0 = (2 * Math.PI) / response;
   if (damping >= 1) { const u = w0 * t; return 1 - Math.exp(-u) * (1 + u); }
@@ -37,12 +37,35 @@ function settleTime(s) {
   for (let t = 0; t < 4; t += 0.001) if (Math.abs(1 - step(t, s)) > 0.001) last = t;
   return last + 0.001;
 }
-function linearEasing(s) {
+// La curva es la cubic-bezier() que más se parece al muelle (a menos de un 2,5 % del recorrido), y no una
+// linear() con sus puntos exactos: el iPhone solo mueve por su cuenta, a 120 fotogramas, las que
+// entiende su sistema, y linear() no es una de ellas (se queda en 60 y se para si la página se atasca).
+function bezier([x1, y1, x2, y2], x) {
+  const at = (u, a, b) => 3 * u * (1 - u) ** 2 * a + 3 * u * u * (1 - u) * b + u ** 3;
+  let lo = 0, hi = 1;
+  for (let i = 0; i < 24; i++) {
+    const u = (lo + hi) / 2;
+    if (at(u, x1, x2) < x) lo = u;
+    else hi = u;
+  }
+  return at((lo + hi) / 2, y1, y2);
+}
+function easing(name, s) {
   const d = settleTime(s);
-  const n = 48;
-  const pts = [];
-  for (let i = 0; i <= n; i++) pts.push(i === n ? 1 : +step((i / n) * d, s).toFixed(4));
-  return { css: `linear(${pts.join(", ")})`, ms: Math.round(d * 1000) };
+  const goal = Array.from({ length: 59 }, (_, i) => step(((i + 1) / 60) * d, s));
+  const error = p => Math.max(...goal.map((g, i) => Math.abs(bezier(p, (i + 1) / 60) - g)));
+  // búsqueda a tientas, cada vez más cerca, con un azar que sale siempre igual
+  let seed = 1;
+  const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647 - 0.5;
+  let best = [0.25, 0.3, 0.06, 1.12], err = error(best);
+  for (let size = 0.2; size > 0.0005; size *= 0.8)
+    for (let n = 0; n < 120; n++) {
+      const p = best.map((v, i) => (i % 2 ? v + random() * size : Math.min(1, Math.max(0, v + random() * size))));
+      const e = error(p);
+      if (e < err) [best, err] = [p, e];
+    }
+  if (err > 0.025) throw new Error(`La curva de ${name} se aparta un ${(err * 100).toFixed(1)} % de su muelle`);
+  return { css: `cubic-bezier(${best.map(v => +v.toFixed(3)).join(", ")})`, ms: Math.round(d * 1000) };
 }
 
 // --- CSS -------------------------------------------------------------------------------
@@ -66,7 +89,7 @@ for (const g of T.type.groups)
 for (const fam of ["spacing", "radius", "shadow"]) for (const tok of T[fam].tokens) lines.push(decl(tok.name, tok.value));
 const kebab = s => s.replace(/[A-Z]/g, c => "-" + c.toLowerCase());
 for (const [name, s] of Object.entries(M.springs)) {
-  const { css, ms } = linearEasing(s);
+  const { css, ms } = easing(name, s);
   lines.push(decl(`ease-${kebab(name)}`, css), decl(`duration-${kebab(name)}`, `${ms}ms`));
 }
 lines.push("}", "");

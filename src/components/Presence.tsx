@@ -16,6 +16,7 @@ import {
   type ReactNode,
 } from "react";
 import { useSprings } from "../motion/useSprings.js";
+import type { SystemStyle } from "../motion/system.js";
 import { springs, swap as SWAP } from "../tokens.js";
 import { markSizing, useLiveHeight, verticalChrome } from "../internal/useElementSize.js";
 import { useIsoLayoutEffect } from "../internal/useIsoLayoutEffect.js";
@@ -66,6 +67,16 @@ export function Presence({ show, children, effect = "blur", collapse = false, ap
     startVisible ? undefined : { opacity: 0, ...(collapse ? { height: 0, overflow: "hidden" } : null) },
   );
 
+  const look = (v: number, rest: boolean): SystemStyle => {
+    const u = Math.min(1, Math.max(0, v));
+    // en reposo, sin nada en línea: un filtro o una escala encerrarían lo fijo que hubiera dentro
+    if (rest && u > 0.999) return { opacity: "", filter: "", transform: "" };
+    return {
+      opacity: u.toFixed(4),
+      ...(effect === "blur" ? { filter: `blur(${((1 - u) * 8).toFixed(2)}px)`, transform: `scale(${(0.97 + 0.03 * u).toFixed(4)})` } : null),
+      ...(effect === "rise" ? { transform: `translateY(${((1 - u) * 8).toFixed(2)}px)` } : null),
+    };
+  };
   useSprings(
     { v: show ? 1 : 0, h: collapse && show ? h ?? 0 : 0 },
     (key, from, to) => (key === "v" ? (to > from ? { config: springs.fadeIn, delay: collapse ? SWAP.enterDelay : 0 } : springs.fadeOut) : springs.morph),
@@ -73,11 +84,7 @@ export function Presence({ show, children, effect = "blur", collapse = false, ap
       const e = el.current;
       if (!e) return;
       const u = Math.min(1, Math.max(0, v));
-      e.style.opacity = u > 0.999 ? "" : u.toFixed(4);
-      const b = effect === "blur" ? (1 - u) * 8 : 0;
-      e.style.filter = b > 0.05 ? `blur(${b.toFixed(2)}px)` : "";
-      e.style.transform =
-        u > 0.999 ? "" : effect === "blur" ? `scale(${(0.97 + 0.03 * u).toFixed(4)})` : effect === "rise" ? `translateY(${((1 - u) * 8).toFixed(2)}px)` : "";
+      Object.assign(e.style, look(v, true));
       if (collapse) {
         // mientras abre o cierra su hueco lo marca: un AutoHeight de fuera lo sigue sin recortarlo
         if (show && h !== null && Math.abs(hv - h) < 0.5) {
@@ -99,6 +106,8 @@ export function Presence({ show, children, effect = "blur", collapse = false, ap
     },
     {
       from: { v: startVisible ? 1 : 0 },
+      // con `collapse` cambia de alto, y eso solo lo puede mover la página
+      system: collapse ? undefined : { paint: ({ v }, rest) => [[el.current, look(v, rest)]], done: ({ v }) => !show && v <= 0.002 },
       immediate: collapse && ((startVisible && h !== null && !measured.current) || (show && committedShow.current && resting.current)),
     },
   );

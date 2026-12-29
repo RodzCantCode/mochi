@@ -7,6 +7,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useSprings, now } from "../motion/useSprings.js";
+import type { SystemMotion } from "../motion/system.js";
 import { wallNow } from "../motion/clock.js";
 import { releaseVelocity, rubberBand } from "../motion/spring.js";
 import { prefersReducedMotion } from "../motion/reducedMotion.js";
@@ -200,8 +201,38 @@ function Panel({
       return springs.morph;
     },
     v => paint(v),
-    { immediate: measured && !armed },
+    {
+      immediate: measured && !armed,
+      // la hoja solo sube y baja; la ventana cambia de tamaño y se queda en la página, igual que la hoja
+      // si cambia lo de dentro. Con el dedo encima manda él, y eso también lo escribe la página
+      system: sheet ? { paint: lookSheet, ready: () => measured && !dragging.current, still: ["x", "w", "h", "r"], done: gone } : undefined,
+    },
   );
+
+  /** El fondo, en la hoja: sigue a la posición (también al arrastrar). */
+  function scrimOf(y: number) {
+    return clamp01((from.y - y) / Math.max(1, from.y - toRef.current.y)).toFixed(4);
+  }
+  function lookSheet(v: Values): ReturnType<SystemMotion<keyof Values>["paint"]> {
+    const transform = `translate(${v.x.toFixed(2)}px, ${v.y.toFixed(2)}px)`;
+    return [
+      [shape.current, { transform }],
+      [shadow.current, { transform }],
+      [scrim.current, { opacity: scrimOf(v.y) }],
+    ];
+  }
+  // la ventana lo mira en cada fotograma que pinta; la hoja, que la mueve el sistema, aparte
+  useIsoLayoutEffect(() => {
+    if (!sheet || open) return;
+    let raf = requestAnimationFrame(function look() {
+      watch();
+      raf = requestAnimationFrame(look);
+    });
+    return () => cancelAnimationFrame(raf);
+  });
+  function gone(v: Values) {
+    return !open && v.y >= from.y - 0.5;
+  }
 
   function paint(v: Values) {
     const el = shape.current;
@@ -231,14 +262,9 @@ function Panel({
       blur: SWAP.blur,
       opacity: !sheet && !growing ? fade : 1,
     });
-    // el fondo: en la hoja sigue a la posición (también al arrastrar)
-    const sc = scrim.current;
-    if (sc) {
-      const s = sheet ? clamp01((from.y - v.y) / Math.max(1, from.y - T.y)) : clamp01(v.s);
-      sc.style.opacity = s.toFixed(4);
-    }
+    if (scrim.current) scrim.current.style.opacity = sheet ? scrimOf(v.y) : clamp01(v.s).toFixed(4);
     if (!open) {
-      const done = sheet ? v.y >= from.y - 0.5 : growing ? nearRect(v, from) && v.o < 0.002 : fade < 0.002;
+      const done = sheet ? gone(v) : growing ? nearRect(v, from) && v.o < 0.002 : fade < 0.002;
       if (done) onGone();
     }
   }
@@ -303,8 +329,10 @@ function Panel({
     if ((e.target as Element).closest("button, a, input, textarea, select, [contenteditable]")) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     drag.current = { id: e.pointerId, y0: e.clientY, lastY: e.clientY, lastT: wallNow(), v: 0 };
+    handle.take();
     dragging.current = true;
     dragOff.current = 0;
+    handle.kick();
   };
   const onGrabMove = (e: PointerEvent<HTMLDivElement>) => {
     const d = drag.current;

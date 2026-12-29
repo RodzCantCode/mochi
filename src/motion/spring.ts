@@ -108,6 +108,26 @@ export class Spring {
     this.v0 = velocity;
   }
 
+  /** El mismo movimiento contado en otro reloj, que va `dt` segundos por delante. */
+  shift(dt: number): void {
+    this.t0 += dt;
+  }
+
+  /** Una copia que ya no se entera de lo que le pase a este. */
+  clone(): Spring {
+    return new Spring(0, this.cfg).copy(this);
+  }
+
+  /** Pasa a moverse como `other`. */
+  copy(other: Spring): this {
+    this.to = other.to;
+    this.t0 = other.t0;
+    this.x0 = other.x0;
+    this.v0 = other.v0;
+    this.cfg = other.cfg;
+    return this;
+  }
+
   isSettled(now: number, eps = 1e-3): boolean {
     if (now < this.t0) return false;
     const { x, v } = freeResponse(now - this.t0, this.x0, this.v0, this.cfg);

@@ -88,10 +88,15 @@ export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(function 
   // la etiqueta sube y se encoge con un muelle, como en TextField
   const labelEl = useRef<HTMLLabelElement>(null);
   const [initial] = useState(() => (floated ? `translateY(${LIFT}px) scale(${SHRINK})` : ""));
-  useSprings({ f: floated ? 1 : 0 }, springs.snappy, ({ f }) => {
-    const el = labelEl.current;
-    if (el) el.style.transform = `translateY(${(LIFT * f).toFixed(3)}px) scale(${(1 - (1 - SHRINK) * f).toFixed(4)})`;
-  });
+  const lifted = (f: number) => ({ transform: `translateY(${(LIFT * f).toFixed(3)}px) scale(${(1 - (1 - SHRINK) * f).toFixed(4)})` });
+  useSprings(
+    { f: floated ? 1 : 0 },
+    springs.snappy,
+    ({ f }) => {
+      if (labelEl.current) Object.assign(labelEl.current.style, lifted(f));
+    },
+    { system: { paint: ({ f }) => [[labelEl.current, lifted(f)]] } },
+  );
 
   // alto del texto entre `minRows` y `maxRows` líneas. El <textarea> toma su alto al momento (lo que
   // se escribe no espera a nadie) y la caja lo sigue con un muelle: la línea nueva se descubre

@@ -175,9 +175,8 @@ export const MorphBox = forwardRef<HTMLElement, MorphBoxProps>(function MorphBox
       h: th ?? 0,
       r: typeof radius === "number" ? radius : 0,
       p: revealing ? 1.06 : 0,
-      s: pressed && pressScale ? pressScale : 1,
     },
-    (k, from, to) => (k === "p" ? springs.snappy : k === "s" ? (to < from ? springs.press : springs.snappy) : springs.morph),
+    k => (k === "p" ? springs.snappy : springs.morph),
     v => {
       const el = shape.current;
       if (!el || !measured) return;
@@ -210,7 +209,6 @@ export const MorphBox = forwardRef<HTMLElement, MorphBoxProps>(function MorphBox
       // dentro de una ventana, un panel o una tarjeta, el radio anidado que fija el contenedor
       // (--mochi-nested-radius) es el tope: la píldora pasa a sus esquinas
       el.style.borderRadius = `min(${r}px, var(--mochi-nested-radius, ${r}px))`;
-      el.style.transform = v.s === 1 ? "" : `scale(${v.s.toFixed(4)})`;
       if (holdSpace) {
         // encoge dentro de su hueco: el margen repone lo que le falta hasta el ancho reservado
         const m = footprint !== undefined ? Math.max(0, (footprint - w) / 2) : 0;
@@ -238,6 +236,16 @@ export const MorphBox = forwardRef<HTMLElement, MorphBoxProps>(function MorphBox
     // hasta tener todas las medidas (llegan en renders distintos) no se anima ninguna: el ancho
     // saldría hacia su sitio desde 0 mientras se espera al alto
     { immediate: !everMeasured.current || followsContainer },
+  );
+  // la pulsación va aparte: es solo una escala desde el centro, y así la mueve el sistema
+  const pressLook = (s: number, rest: boolean) => ({ transform: rest && s === 1 ? "" : `scale(${s.toFixed(4)})` });
+  useSprings(
+    { s: pressed && pressScale ? pressScale : 1 },
+    (_k, from, to) => (to < from ? springs.press : springs.snappy),
+    ({ s }) => {
+      if (shape.current) Object.assign(shape.current.style, pressLook(s, true));
+    },
+    { system: { paint: ({ s }, rest) => [[shape.current, pressLook(s, rest)]] } },
   );
   // se apunta cuando ya se ha pintado: en desarrollo React renderiza dos veces seguidas y, si se
   // apuntara al renderizar, la segunda pasada animaría la primera medida desde ancho 0

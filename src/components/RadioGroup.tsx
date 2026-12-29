@@ -5,6 +5,7 @@
 // grupo de radios nativo.
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useSprings } from "../motion/useSprings.js";
+import type { SystemMotion } from "../motion/system.js";
 import { springs } from "../tokens.js";
 import { useControllable } from "../internal/useControllable.js";
 import { cx } from "../internal/cx.js";
@@ -180,14 +181,19 @@ function Radio({
   const [initial] = useState(() => ({ fill: { transform: `scale(${checked ? 1 : 0})` } }));
   const fill = useRef<HTMLSpanElement>(null);
   const dot = useRef<HTMLSpanElement>(null);
+  const look = (v: { p: number; q: number; s: number }, rest: boolean) =>
+    [
+      [fill.current, { transform: `scale(${Math.max(0, v.p).toFixed(4)})` }],
+      [dot.current, { transform: `scale(${Math.max(0, v.q).toFixed(4)})` }],
+      [box.current, { transform: rest && v.s === 1 ? "" : `scale(${v.s.toFixed(4)})` }],
+    ] as const satisfies ReturnType<SystemMotion<"p" | "q" | "s">["paint"]>;
   useSprings(
     { p: checked ? 1 : 0, q: checked ? 1 : 0, s: press.pressed ? 0.9 : 1 },
     (key, from, to) => (key === "q" && to > from ? { config: springs.snappy, delay: 0.05 } : key === "s" && to < from ? springs.press : springs.snappy),
     v => {
-      if (fill.current) fill.current.style.transform = `scale(${Math.max(0, v.p).toFixed(4)})`;
-      if (dot.current) dot.current.style.transform = `scale(${Math.max(0, v.q).toFixed(4)})`;
-      if (box.current) box.current.style.transform = v.s === 1 ? "" : `scale(${v.s.toFixed(4)})`;
+      for (const [el, s] of look(v, true)) if (el) Object.assign(el.style, s);
     },
+    { system: { paint: look } },
   );
   const hasDesc = hasContent(option.description);
   return (

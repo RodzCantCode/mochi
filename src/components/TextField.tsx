@@ -103,14 +103,18 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
   // la etiqueta sube y se encoge; con un muelle, así se puede enfocar y desenfocar a mitad
   const labelEl = useRef<HTMLLabelElement>(null);
   const [initial] = useState(() => (floated ? `translateY(${LIFT}px) scale(${SHRINK})` : ""));
-  const placeLabel = ({ f }: { f: number }) => {
-    const el = labelEl.current;
-    if (el) el.style.transform = `translateY(${(LIFT * f).toFixed(3)}px) scale(${(1 - (1 - SHRINK) * f).toFixed(4)})`;
-  };
-  const lift = useSprings({ f: floated ? 1 : 0 }, springs.snappy, placeLabel);
+  const lifted = (f: number) => ({ transform: `translateY(${(LIFT * f).toFixed(3)}px) scale(${(1 - (1 - SHRINK) * f).toFixed(4)})` });
+  const lift = useSprings(
+    { f: floated ? 1 : 0 },
+    springs.snappy,
+    ({ f }) => {
+      if (labelEl.current) Object.assign(labelEl.current.style, lifted(f));
+    },
+    { system: { paint: ({ f }) => [[labelEl.current, lifted(f)]] } },
+  );
   // al pasar de compacto a normal la etiqueta es nueva: se pone donde va el muelle
   const compact = size === "sm";
-  useIsoLayoutEffect(() => placeLabel(lift.read()), [compact]);
+  useIsoLayoutEffect(() => lift.repaint(), [compact]);
 
   // la fila del mensaje crece o se recoge con la forma; el texto entra con desenfoque
   const hasMessage = hasFieldMessage(description, error);

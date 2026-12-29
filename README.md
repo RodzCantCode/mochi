@@ -199,11 +199,35 @@ En pantallas táctiles, deja los botones en 44 px: es lo que pide un dedo. Lo qu
 `mochi-ui/motion` expone el motor: `Spring` (un valor que se puede redirigir a mitad de camino sin saltos de posición ni de velocidad), `useSprings` (anima valores escribiendo directamente en el DOM, sin volver a renderizar), `rubberBand` y los muelles con nombre (`springs.morph`, `springs.lead`…). Reglas de uso:
 
 - Una animación no se salta su arranque. Si la pantalla se congela al empezar (el teclado del iPhone, una pantalla pesada que se monta), los muelles esperan y siguen por donde iban: el parón no cuenta. Las transiciones de CSS sí lo cuentan: lo que se abre enfocando un campo va con `useSprings`, no con `transition`.
+- Lo que solo se desplaza, gira, crece a escala, se funde o se desenfoca lo mueve el sistema, a los fotogramas que dé la pantalla: 120 en un iPhone o un Mac que los tenga, 60 en ahorro de energía. A lo que escribe la página, Safari le deja la mitad. Se pide con la opción `system` de `useSprings` (ver abajo). Lo que cambia de tamaño o se recorta va entero en la página: si la página se atasca, el sistema sigue con lo suyo y las dos mitades se separarían. En CSS, igual: `transition` y `animation` con las curvas `--mochi-ease-*`, nunca con `linear()`, que Safari no sabe mover sin la página.
 - Un muelle movido a mano se lee con `now()`, el reloj de los muelles, nunca con `performance.now()`. La velocidad de un dedo, al revés: con el reloj de la pared.
 - La forma cambia con `morph`; lo pequeño (soltar, un punto que aparece) con `snappy`; hundirse al pulsar con `press`.
 - En lo que se desplaza (indicador, bolita), el borde que va delante usa `lead` y el de detrás `trail`: así se estira.
 - El contenido sale con `fadeOut` y entra 60 ms después con `fadeIn`, con desenfoque: nunca se solapan dos textos.
 - Negro ↔ blanco no se funde (pasaría por gris): una copia de la forma en el tono nuevo crece desde su centro. Si una ventana o un panel crece así desde un botón, va algo desenfocado mientras dura el borde del tono viejo.
+
+### Lo que mueve el sistema
+
+```tsx
+const look = (angle: number) => ({ transform: `rotate(${angle.toFixed(2)}deg)` });
+useSprings(
+  { angle: open ? 180 : 0 },
+  springs.snappy,
+  v => Object.assign(ref.current!.style, look(v.angle)),
+  { system: { paint: v => [[ref.current, look(v.angle)]] } },
+);
+```
+
+`paint` recibe los valores y devuelve el aspecto de cada pieza (`transform`, `opacity` y `filter: blur()`, siempre las mismas propiedades). El muelle se calcula entero por adelantado y se entrega al navegador, así que la función del tercer argumento ya no se llama en cada fotograma: solo al colocar los valores sin animar, al terminar y cuando no puede llevarlo el sistema (sin `element.animate`, con el dedo encima). Opciones:
+
+- `rest` (segundo argumento de `paint`): el aspecto que se queda escrito al acabar; ahí `""` quita la propiedad.
+- `done`: ya no queda nada que ver; al irse, termina ahí sin esperar a que el muelle se asiente del todo.
+- `ready` y `still`: cuándo no puede llevarlo (arrastrando), y qué valores tienen que estar quietos (el tamaño de una hoja).
+- Antes de cambiar un muelle a mano, `handle.take()` lo devuelve a la página. Si cambia algo que usa `paint` y no es un muelle, `handle.repaint()`.
+
+Al cambiar de destino en marcha, la animación nueva repite los primeros 34 ms de la vieja y gira después: el iPhone tarda unos dos fotogramas en enseñarla, y sin eso daba un tirón hacia atrás. Está en `src/motion/system.ts`, medido en el simulador del iPhone Air.
+
+La usan `Dialog` como hoja, `Drawer`, `Toaster`, `Swap`, `Presence` sin `collapse`, `RadioGroup`, las etiquetas de los campos y la pulsación de los botones. Siguen en la página: `Accordion`, `Presence` con `collapse`, `SearchField`, `Popover`, `Menu`, `Select`, `Dialog` como ventana, `SegmentedControl`, `BottomNav`, `Switch`, `Tooltip`, `MorphBox` al cambiar de forma y todo lo que se arrastra.
 
 ## Sistema de diseño en Claude Design
 
