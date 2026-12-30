@@ -1,6 +1,9 @@
 # Siguientes componentes de Mochi
 
-> **Actualizado:** 2026-12-24. La 0.8.0, pedida por `phsport-app`: los muelles no cuentan el tiempo que la
+> **Actualizado:** 2026-12-30. La 0.9.0, pedida por `phsport-app`: lo que solo se mueve, gira, se
+> escala o se funde lo mueve el sistema, a los fotogramas de la pantalla (120 en un iPhone que los
+> tenga, 60 en ahorro de energía). Aprobada por el usuario tras probarla en su iPhone. Está en el
+> README, «Lo que mueve el sistema». Antes (2026-12-24), la 0.8.0, pedida por `phsport-app`: los muelles no cuentan el tiempo que la
 > pantalla ha estado congelada (el teclado del iPhone se comía el arranque de las animaciones),
 > `SearchField` (el buscador que sale de su lupa) y tres cambios que eran en seco. Aprobada por el
 > usuario. Antes (2026-12-22), la 0.7.0, pedida por `phsport-app` para aprovechar mejor la pantalla:
@@ -402,6 +405,11 @@ interacción en verde y su ficha publicada en el sistema de diseño.
   - `Tooltip`: `offset`, la distancia en px entre el globo y lo que explica (8 si no se dice).
     La barra lateral de la app plegada necesita 20, para que el globo salga fuera de su placa.
   La sidebar sigue esperando el visto bueno del usuario a su diseño.
+- **0.9.0, pedida por `phsport-app` (2026-12-30):** los muelles, en manos del sistema donde se puede
+  (`src/motion/system.ts` y la opción `system` de `useSprings`). Safari deja en 60 fotogramas lo que se anima
+  con JavaScript, y en 30 en ahorro de energía; medido en un iPhone Air, con el sistema son 120 y 60. Lo que cambia de
+  tamaño o se arrastra sigue como estaba: a medias, la pieza se descuadraba. Las curvas `--mochi-ease-*` pasan de
+  `linear()` a `cubic-bezier()`. No cambia nada de cómo se usan los componentes.
 - **0.8.0, pedida por `phsport-app` (2026-12-24):**
   - El reloj de los muelles (`src/motion/clock.ts`). Al abrir un campo, el iPhone congela la pantalla
     entre 100 y 500 ms; los muelles seguían contando, y el primer fotograma tras el parón ya iba por el
