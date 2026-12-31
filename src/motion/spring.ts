@@ -108,6 +108,11 @@ export class Spring {
     this.v0 = velocity;
   }
 
+  /** El mismo movimiento, `dx` más allá: se corren a la vez dónde está y adónde va. */
+  offset(dx: number): void {
+    this.to += dx;
+  }
+
   /** El mismo movimiento contado en otro reloj, que va `dt` segundos por delante. */
   shift(dt: number): void {
     this.t0 += dt;

@@ -208,7 +208,127 @@ const systemChecks = async (label, url) => {
   await rm.context().close();
 };
 
+// como sampleFrames, pero leyendo cada fotograma tal como se va a pintar: un ResizeObserver recién
+// creado avisa cuando ya han contestado los de la página, y entre fotogramas puede haber cambios que
+// nadie llega a ver
+const samplePainted = (p, fn, ms) =>
+  p.evaluate(([src, ms]) => new Promise(done => {
+    const f = new Function(`return (${src})()`);
+    const out = [], t0 = performance.now();
+    const tick = () => {
+      const ro = new ResizeObserver(() => { ro.disconnect(); try { out.push(f()); } catch { out.push(null); } });
+      ro.observe(document.body);
+      if (performance.now() - t0 < ms) requestAnimationFrame(tick); else setTimeout(() => done(out), 50);
+    };
+    requestAnimationFrame(tick);
+  }), [fn.toString(), ms]);
+
+// una ventana en la que se abre un hueco: solo esto, con E2E_ONLY=dialog
+const dialogSizeChecks = async (label, url) => {
+  // [pantalla, caso, si la casilla tiene que quedarse quieta]
+  for (const [name, viewport, id, still] of [
+    ["ventana con el borde de abajo quieto", { width: 1280, height: 950 }, "dialog-pinned", true],
+    ["ventana centrada", { width: 1280, height: 950 }, "dialog-centered", false],
+    ["ventana sin sitio por arriba", { width: 1280, height: 620 }, "dialog-pinned", false],
+    ["hoja", { width: 390, height: 780 }, "dialog-pinned", true],
+  ]) {
+    const p = await open({ viewport });
+    await p.goto(url + `#/_cases/${id}`);
+    await sleep(400);
+    await focusClick(p.locator("#open-pin"));
+    await sleep(1100);
+    for (const act of ["abrir", "cerrar"]) {
+      const frames = samplePainted(p, () => {
+        const r = q => document.querySelector(q).getBoundingClientRect();
+        const d = r(".mochi-dialog"), c = r(".mochi-dialog__content");
+        return [document.querySelector('.mochi-dialog [role="checkbox"]').getBoundingClientRect().top, d.top, d.bottom, d.height - c.height];
+      }, 900);
+      await p.evaluate(() => document.querySelector('.mochi-dialog [role="checkbox"]').click());
+      const f = (await frames).filter(Boolean);
+      const span = i => Math.max(...f.map(v => v[i])) - Math.min(...f.map(v => v[i]));
+      // la ventana mide en cada fotograma lo que mide lo de dentro: ni lo recorta ni le sobra
+      const gap = Math.max(...f.map(v => Math.abs(v[3])));
+      check(`${label}: ${name}, al ${act} un hueco mide siempre lo que lo de dentro`, f.length > 15 && span(1) > 20 && gap < 1.1, `desfase máximo ${gap.toFixed(1)} px`);
+      if (still) check(`${label}: ${name}, al ${act} un hueco lo de debajo no se mueve`, span(0) < 1.1 && span(2) < 1.1, `casilla ${span(0).toFixed(1)} px, borde ${span(2).toFixed(1)} px`);
+      else {
+        // se recoloca de una vez, sin pasarse de largo y volver
+        const from = f[0][0], to = f.at(-1)[0], past = Math.max(...f.map(v => (v[0] - to) * Math.sign(to - from)));
+        const h = await p.evaluate(() => innerHeight), d = f.at(-1);
+        check(`${label}: ${name}, al ${act} un hueco se recoloca sin pasarse, dentro de la pantalla`, past < 4 && d[1] >= 23 && d[2] <= h - 23, `se pasa ${past.toFixed(1)} px, de ${d[1]} a ${d[2]}`);
+      }
+      await sleep(300);
+    }
+    await p.context().close();
+  }
+
+  // lo que no es solo un hueco que se abre se sigue animando, sin saltos
+  const sizes = async kind => {
+    const p = await open({ viewport: { width: 1280, height: 950 } });
+    await p.goto(url + `#/_cases/dialog-${kind}`);
+    await sleep(400);
+    await focusClick(p.locator("#open-size"));
+    await sleep(1100);
+    return p;
+  };
+  const painted = (p, id, ms = 900) => {
+    const frames = samplePainted(p, () => {
+      const d = document.querySelector(".mochi-dialog");
+      return d ? [d.getBoundingClientRect().height, +getComputedStyle(d).opacity] : [0, 0];
+    }, ms);
+    return p.evaluate(i => document.getElementById(i).click(), id).then(() => frames);
+  };
+  const leapOf = f => Math.max(...f.slice(1).map((v, i) => Math.abs(v[0] - f[i][0])));
+  for (const [kind, id, name] of [["auto", "own", "lo que un AutoHeight sujeta"], ["mixed", "act", "un bloque que aparece de golpe junto a un hueco"]]) {
+    const p = await sizes(kind);
+    const f = await painted(p, id);
+    check(`${label}: ${name} no da un salto`, f.at(-1)[0] - f[0][0] > 150 && leapOf(f) < 110, `salto máximo ${leapOf(f).toFixed(0)} px de ${(f.at(-1)[0] - f[0][0]).toFixed(0)}`);
+    await p.context().close();
+  }
+  // un bloque que se cambia por un hueco del mismo alto: baja y sube, pero sin dar un salto
+  const sw = await sizes("swap");
+  const swf = await painted(sw, "act");
+  check(`${label}: un bloque que se cambia por un hueco igual no da un salto`, leapOf(swf) < 60 && Math.abs(swf.at(-1)[0] - swf[0][0]) < 1, `salto máximo ${leapOf(swf).toFixed(0)} px`);
+  await sw.context().close();
+  // con muchos huecos a la vez, o con una separación que aparece de golpe, la sigue igual
+  for (const [kind, name, slack] of [["many", "veinte huecos a la vez", 1.5], ["gap", "un hueco con separación", 13], ["columns", "huecos en columnas", 1.5]]) {
+    const p = await sizes(kind);
+    for (const act of ["abrir", "cerrar"]) {
+      const frames = samplePainted(p, () => {
+        const r = q => document.querySelector(q).getBoundingClientRect();
+        return [r(".mochi-dialog").height - r(".mochi-dialog__content").height, r("#below").top, performance.now()];
+      }, 900);
+      await p.evaluate(() => document.getElementById("act").click());
+      const f = await frames;
+      const gap = Math.max(...f.map(v => Math.abs(v[0])));
+      const long = Math.max(...f.slice(1).map((v, i) => v[2] - f[i][2]));
+      check(`${label}: ${name}, al ${act} la ventana los sigue sin atascarse`, f.length > 15 && gap < slack && long < 200, `desfase ${gap.toFixed(1)} px, fotograma más largo ${long.toFixed(0)} ms`);
+      await sleep(300);
+    }
+    await p.context().close();
+  }
+  const ex = await sizes("exit");
+  // vuelve a su botón: entre el alto sin el hueco y el del botón tiene que haber fotogramas intermedios
+  const closing = (await painted(ex, "act", 1500)).filter(v => v[0] > 45 && v[0] < 110).length;
+  check(`${label}: cerrarla al acabar de cerrarse un hueco la cierra con su movimiento`, (await ex.locator(".mochi-dialog-root").count()) === 0 && closing >= 3, `${closing} fotogramas intermedios`);
+  await ex.context().close();
+  const fr = await sizes("fraction");
+  const rests = [];
+  for (let i = 0; i < 4; i++) {
+    await fr.click("#act");
+    await sleep(1400);
+    rests.push(await fr.evaluate(() => { const d = document.querySelector(".mochi-dialog"); return [d.style.transform, d.style.height].join(" "); }));
+  }
+  check(`${label}: en reposo se queda en píxeles enteros`, rests.every(r => !/\.(?!00)\d\d?px/.test(r)), rests.join(" | "));
+  await fr.context().close();
+};
+
 main: try {
+  if (process.env.E2E_ONLY === "dialog") {
+    await dialogSizeChecks("ventana", URL_);
+    await dialogSizeChecks("ventana, en desarrollo", DEV_URL);
+    check("sin errores en la consola", errors.length === 0, errors.join(" | "));
+    break main;
+  }
   if (process.env.E2E_ONLY === "system") {
     await systemChecks("sistema", URL_);
     await systemChecks("sistema, en desarrollo", DEV_URL);
@@ -3660,6 +3780,8 @@ main: try {
   // --- lo que mueve el sistema (src/motion/system.ts), también en desarrollo (React monta dos veces)
   await systemChecks("sistema", URL_);
   await systemChecks("sistema, en desarrollo", DEV_URL);
+  await dialogSizeChecks("ventana", URL_);
+  await dialogSizeChecks("ventana, en desarrollo", DEV_URL);
 
   check("sin errores en la consola", errors.length === 0, errors.join(" | "));
 } catch (e) {

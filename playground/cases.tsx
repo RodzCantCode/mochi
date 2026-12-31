@@ -3,6 +3,7 @@
 import { forwardRef, useEffect, useMemo, useRef, useState, type AnchorHTMLAttributes, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
+  AutoHeight,
   BottomNav,
   CheckCircleIcon,
   FileIcon,
@@ -18,6 +19,7 @@ import {
   MediaPlayer,
   Menu,
   Popover,
+  Presence,
   Progress,
   ProgressRing,
   RadioGroup,
@@ -52,6 +54,82 @@ function Nested({ innerDismissible }: { innerDismissible: boolean }) {
         <Dialog open={b} onOpenChange={setB} title="B" dismissible={innerDismissible}>
           <Button id="b-1">b-1</Button> <Button id="b-2">b-2</Button>
         </Dialog>
+      </Dialog>
+    </div>
+  );
+}
+
+/** Una ventana con un hueco que se abre encima de una casilla: la casilla no se mueve de donde está. */
+function PinnedDialog({ pin }: { pin?: "bottom" }) {
+  const [open, setOpen] = useState(false);
+  const [more, setMore] = useState(false);
+  return (
+    <div className="stage">
+      <Button id="open-pin" onClick={() => setOpen(true)}>Open</Button>
+      <Dialog open={open} onOpenChange={setOpen} title="Pinned" pin={pin} actions={<Button fullWidth>Done</Button>}>
+        <Presence show={more} collapse>
+          <div style={{ height: 220 }} />
+        </Presence>
+        <Checkbox id="more" label="More" checked={more} onCheckedChange={setMore} />
+      </Dialog>
+    </div>
+  );
+}
+
+/** Un bloque que cambia de alto con su propio estado, sin que la ventana se vuelva a dibujar. */
+function OwnHeight() {
+  const [tall, setTall] = useState(false);
+  return <button id="own" style={{ display: "block", height: tall ? 260 : 60 }} onClick={() => setTall(t => !t)}>own</button>;
+}
+
+/** Cambios de alto dentro de una ventana que no son solo un hueco que se abre. */
+function SizesDialog({ kind }: { kind: "auto" | "exit" | "mixed" | "fraction" | "swap" | "gap" | "many" | "columns" }) {
+  const [open, setOpen] = useState(false);
+  const [on, setOn] = useState(kind === "exit");
+  return (
+    <div className="stage">
+      <Button id="open-size" onClick={() => setOpen(true)}>Open</Button>
+      <Dialog open={open} onOpenChange={setOpen} title="Sizes" pin="bottom">
+        <button id="act" style={{ display: "block" }} onClick={() => setOn(v => !v)}>act</button>
+        {kind === "auto" ? (
+          <AutoHeight>
+            <OwnHeight />
+          </AutoHeight>
+        ) : kind === "gap" || kind === "many" || kind === "columns" ? null : (
+          <Presence show={on} collapse onExited={() => kind === "exit" && setOpen(false)}>
+            <div style={{ height: 220 }} />
+          </Presence>
+        )}
+        {kind === "mixed" && on ? <div style={{ height: 200 }} /> : null}
+        {kind === "swap" && !on ? <div style={{ height: 220 }} /> : null}
+        {kind === "many"
+          ? Array.from({ length: 20 }, (_, i) => (
+              <Presence key={i} show={on} collapse>
+                <div style={{ height: 15 }} />
+              </Presence>
+            ))
+          : null}
+        {kind === "columns" ? (
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", alignItems: "start" }}>
+            <div style={{ height: 100 }} />
+            <Presence show={on} collapse>
+              <div style={{ height: 220 }} />
+            </Presence>
+            <Presence show={on} collapse>
+              <div style={{ height: 220 }} />
+            </Presence>
+          </div>
+        ) : null}
+        {kind === "gap" ? (
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <span>gap</span>
+            <Presence show={on} collapse>
+              <div style={{ height: 220 }} />
+            </Presence>
+          </div>
+        ) : null}
+        <button id="below" style={{ display: "block" }}>below</button>
+        {kind === "fraction" ? <div style={{ height: 22.5 }} /> : null}
       </Dialog>
     </div>
   );
@@ -713,6 +791,16 @@ const CASES: Record<string, () => ReactNode> = {
   "skeleton-stale": () => <SkeletonStale />,
   "menu-tooltip": () => <MenuTooltip />,
   "tooltip-offset": () => <TooltipOffset />,
+  "dialog-pinned": () => <PinnedDialog pin="bottom" />,
+  "dialog-auto": () => <SizesDialog kind="auto" />,
+  "dialog-exit": () => <SizesDialog kind="exit" />,
+  "dialog-mixed": () => <SizesDialog kind="mixed" />,
+  "dialog-swap": () => <SizesDialog kind="swap" />,
+  "dialog-gap": () => <SizesDialog kind="gap" />,
+  "dialog-columns": () => <SizesDialog kind="columns" />,
+  "dialog-many": () => <SizesDialog kind="many" />,
+  "dialog-fraction": () => <SizesDialog kind="fraction" />,
+  "dialog-centered": () => <PinnedDialog />,
   nested: () => <Nested innerDismissible />,
   "nested-locked": () => <Nested innerDismissible={false} />,
   searches: () => <Searches />,

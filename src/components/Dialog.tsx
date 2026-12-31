@@ -6,14 +6,14 @@
 // Esc, clic en el fondo y foco retenido dentro; al cerrar, el foco vuelve a donde estaba.
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { useSprings, now } from "../motion/useSprings.js";
+import { useSprings, now, type SpringsHandle } from "../motion/useSprings.js";
 import type { SystemMotion } from "../motion/system.js";
 import { wallNow } from "../motion/clock.js";
 import { releaseVelocity, rubberBand } from "../motion/spring.js";
 import { prefersReducedMotion } from "../motion/reducedMotion.js";
 import { springs, swap as SWAP } from "../tokens.js";
 import { useIsoLayoutEffect } from "../internal/useIsoLayoutEffect.js";
-import { useElementSize } from "../internal/useElementSize.js";
+import { SizingWatch, useElementSize } from "../internal/useElementSize.js";
 import { cx } from "../internal/cx.js";
 import { CloseIcon } from "../icons/index.js";
 import {
@@ -61,6 +61,12 @@ export interface DialogProps {
   presentation?: "auto" | "center" | "sheet";
   /** Ancho máximo de la ventana centrada, en px. */
   width?: number;
+  /**
+   * Qué se queda quieto en la ventana centrada si, ya abierta, cambia el alto de lo de dentro: el
+   * centro (`center`) o el borde de abajo, con los botones (`bottom`), para que no se mueva lo que se
+   * acaba de pulsar. Si por arriba no cabe, baja lo justo. En la hoja siempre es el de abajo.
+   */
+  pin?: "center" | "bottom";
   /** Esc, clic en el fondo y arrastrar la hoja la cierran. */
   dismissible?: boolean;
   role?: "dialog" | "alertdialog";
@@ -98,6 +104,7 @@ function Panel({
   origin: originRef,
   presentation = "auto",
   width = 440,
+  pin = "center",
   dismissible = true,
   role = "dialog",
   initialFocus,
@@ -141,13 +148,51 @@ function Panel({
 
   // tamaño final: el contenido medido al ancho definitivo
   const [contentEl, setContentEl] = useState<HTMLDivElement | null>(null);
-  const size = useElementSize(contentEl);
+  // si lo de dentro ya mueve su alto con un muelle (un hueco que se abre), la ventana se corre con él
+  // en el mismo fotograma. Con el suyo iría detrás: recortaba lo de abajo y lo empujaba más allá de su
+  // sitio. Lo demás que cambie sí va con su muelle, que así solo lleva eso
+  const [sizing] = useState(() => new SizingWatch());
+  const lastH = useRef<number | null>(null);
+  const size = useElementSize(contentEl, height => {
+    const last = lastH.current;
+    lastH.current = height;
+    let moved = sizing.step(contentEl!, wallNow());
+    if (last === null || !moved || height === last || !open || !reached.current || dragging.current) return;
+    // parte de lo que se mueve dentro puede no notarse fuera: huecos en columnas, o no cabía entero
+    const change = height - last;
+    if (change * moved > 0 && Math.abs(moved) > Math.abs(change)) moved = change;
+    const exact = (h: number) => place(Math.min(h, maxH), v => v);
+    const a = exact(last), b = exact(last + moved);
+    const rest = place(Math.min(Math.round(height), maxH));
+    toRef.current = rest;
+    handle.take();
+    const t = now();
+    for (const k of ["y", "h"] as const) {
+      handle.springs[k].offset(b[k] - a[k]);
+      handle.springs[k].set(rest[k], t, springs.morph);
+    }
+    handle.repaint();
+    handle.kick();
+  });
   const W = sheet ? vp.w - EDGE * 2 : Math.min(width, vp.w - 32);
   const maxH = sheet ? viewH - 56 : viewH - 48;
   const H = Math.min(size?.height ?? 0, maxH);
-  const to: Rect = sheet
-    ? { x: EDGE, y: viewTop + viewH - EDGE - H, w: W, h: H, r: RADIUS }
-    : { x: Math.round((vp.w - W) / 2), y: viewTop + Math.max(24, Math.round((viewH - H) * 0.44)), w: W, h: H, r: RADIUS };
+  // la ventana ya llegó a su sitio desde el botón (a partir de ahí el contenido va con la forma)
+  const reached = useRef(false);
+  // el alto con el que se abrió: con `pin="bottom"`, de él sale dónde se queda el borde de abajo
+  const openedH = useRef(0);
+  const baseH = openedH.current > 0 && (reached.current || !open) ? Math.min(openedH.current, maxH) : H;
+  useIsoLayoutEffect(() => {
+    if (open && !reached.current) openedH.current = H;
+  }, [open, H]);
+  /** Dónde va la ventana con un alto `h`. */
+  const place = (h: number, round = Math.round): Rect => {
+    if (sheet) return { x: EDGE, y: viewTop + viewH - EDGE - h, w: W, h, r: RADIUS };
+    const centered = (v: number, r: (n: number) => number) => Math.max(24, r((viewH - v) * 0.44));
+    const y = pin === "bottom" ? Math.max(24, centered(baseH, Math.round) + baseH - h) : centered(h, round);
+    return { x: Math.round((vp.w - W) / 2), y: viewTop + y, w: W, h, r: RADIUS };
+  };
+  const to = place(H);
   // la hoja sale y entra por debajo de la pantalla entera, no de la parte que deja el teclado:
   // si se cierra con el teclado abierto, baja hasta salir aunque el teclado se vaya después
   const from: Rect = sheet
@@ -175,10 +220,8 @@ function Panel({
   const surfaceColor = useRef<string | null>(null);
   const toRef = useRef(to);
   toRef.current = to;
-  // la ventana ya llegó a su sitio desde el botón (a partir de ahí el contenido va con la forma)
-  const reached = useRef(false);
 
-  const handle = useSprings<keyof Values>(
+  const handle: SpringsHandle<keyof Values> = useSprings<keyof Values>(
     {
       x: at.x,
       y: at.y,
