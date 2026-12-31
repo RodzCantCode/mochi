@@ -1,6 +1,8 @@
 # Siguientes componentes de Mochi
 
-> **Actualizado:** 2026-12-30. La 0.9.0, pedida por `phsport-app`: lo que solo se mueve, gira, se
+> **Actualizado:** 2026-12-31. La 0.10.0, pedida por `phsport-app`: `Dialog` crece a la vez que el
+> hueco que se abre dentro (iba detrás con su propio muelle, hasta 116 px, y empujaba lo de abajo más
+> allá de su sitio) y, con `pin="bottom"`, deja quieto el borde de abajo. Antes (2026-12-30), la 0.9.0, pedida por `phsport-app`: lo que solo se mueve, gira, se
 > escala o se funde lo mueve el sistema, a los fotogramas de la pantalla (120 en un iPhone que los
 > tenga, 60 en ahorro de energía). Aprobada por el usuario tras probarla en su iPhone. Está en el
 > README, «Lo que mueve el sistema». Antes (2026-12-24), la 0.8.0, pedida por `phsport-app`: los muelles no cuentan el tiempo que la
@@ -405,6 +407,11 @@ interacción en verde y su ficha publicada en el sistema de diseño.
   - `Tooltip`: `offset`, la distancia en px entre el globo y lo que explica (8 si no se dice).
     La barra lateral de la app plegada necesita 20, para que el globo salga fuera de su placa.
   La sidebar sigue esperando el visto bueno del usuario a su diseño.
+- **0.10.0, pedida por `phsport-app` (2026-12-31):** `Dialog` crece en el mismo fotograma que el hueco que se abre
+  dentro, y tiene `pin="bottom"`. Cada pieza que mueve su alto apunta de cuál parte (`markSizing`), la ventana se corre lo que se
+  han movido (`SizingWatch`), nunca más de lo que cambia el contenido, y solo anima con su muelle el resto. Descartados:
+  volver a dibujar en mitad del fotograma (`flushSync`), que daba un fogonazo y podía cerrar la ventana de golpe, y
+  adivinar el alto de partida probando sumas, que con dieciséis huecos a la vez se atascaba. Sin probar en un iPhone de verdad.
 - **0.9.0, pedida por `phsport-app` (2026-12-30):** los muelles, en manos del sistema donde se puede
   (`src/motion/system.ts` y la opción `system` de `useSprings`). Safari deja en 60 fotogramas lo que se anima
   con JavaScript, y en 30 en ahorro de energía; medido en un iPhone Air, con el sistema son 120 y 60. Lo que cambia de
